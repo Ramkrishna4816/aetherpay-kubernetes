@@ -1,0 +1,209 @@
+{
+  "upstream_commit": "f8207367f5ea8ce51527fc643e13b01e06283cc7",
+  "zip_only": [
+    "SPRINT_3_4.md",
+    "SPRINT_4_1.md",
+    "SPRINT_4_2.md",
+    "SPRINT_4_3.md",
+    "apps/backend-core/.gitignore",
+    "apps/backend-core/README.md",
+    "apps/backend-core/src/api/rateLimit.ts",
+    "apps/backend-core/src/engine/paymentIntentRepository.ts",
+    "apps/backend-core/src/events.ts",
+    "apps/backend-core/src/infra/dbConfig.ts",
+    "apps/backend-core/src/observability.ts",
+    "apps/backend-core/src/redisClient.ts",
+    "apps/backend-core/src/webhook/worker.ts",
+    "apps/backend-core/tests/database_scalability.spec.ts",
+    "apps/backend-core/tests/events.spec.ts",
+    "apps/backend-core/tests/observability.spec.ts",
+    "apps/backend-core/tests/rate_limit.spec.ts"
+  ],
+  "github_only": [
+    ".gitignore",
+    ".vscode/settings.json",
+    "docker-compose.yml"
+  ],
+  "changed": [
+    {
+      "path": "README.md",
+      "zip_sha256": "caba9a305db5dbfe0c008476867837d8180412e484d355d8d42b050f15f04fbd",
+      "github_sha256": "4d3c21e69342d28bd685a604bcd6a6c5bf0f3a51963d4ab8d37cb3a9277ce525"
+    },
+    {
+      "path": "apps/backend-core/src/api/server.ts",
+      "zip_sha256": "8f447d08d33b597c15f5241625053ee0046bfd1b1878f9c779954c08741756dd",
+      "github_sha256": "da3fa693ca07184fdd289fc2904e9a6f3073d9610db12f8c35abfd53d44da06f"
+    },
+    {
+      "path": "apps/backend-core/src/domain/paymentIntent.ts",
+      "zip_sha256": "5340fedb3e3d50a216f4d04a10a7ff2caf9676f8fbf90771d3d3f8b820b0c1e3",
+      "github_sha256": "c980addcfdddb333f12e7154eff9b08d455924e5c7eb681526a4e7edf981dfcc"
+    },
+    {
+      "path": "apps/backend-core/src/domain/transitions.ts",
+      "zip_sha256": "c4370e0ec1c676d33e302f5379e43308f02500f2de6cfbb2813d4397be471b9b",
+      "github_sha256": "93cc77702f42304b701af36598c52ec6505f94a649a736bdb489b18a521566b5"
+    },
+    {
+      "path": "apps/backend-core/src/engine/algebra.ts",
+      "zip_sha256": "e3160e1d5ec9e5dad46eb342f1650edbcf5f6b6d76e38eea9fbdf214e6fad117",
+      "github_sha256": "aa34c902d1ee4d9d0bd3e94e536c6591ce9857f41d0675f8b954eaaa6de8d221"
+    },
+    {
+      "path": "apps/backend-core/src/engine/idempotency.ts",
+      "zip_sha256": "1720774c39128621f48e28536f8783db2c81e76acf4274f7dae1f5fc6b1b5d67",
+      "github_sha256": "5c0030d72bb3a0713c95d18ef4dfd3c3694860acfe51ab40ced9f75070bad320"
+    },
+    {
+      "path": "apps/backend-core/src/engine/orchestrator.ts",
+      "zip_sha256": "607f280dde34aafaed3a80c544aa705727d10dd379b4012e54dba405c8ebbd6b",
+      "github_sha256": "1c2d0969e1fdeb548afac3a3c6fbf58636028d522111695a61a673a49aa4a7cc"
+    },
+    {
+      "path": "apps/backend-core/src/engine/redisLayer.ts",
+      "zip_sha256": "78ccd2f4274b958d48ce773a0769bad7f91742e73d5528664023cd4b45cc50cb",
+      "github_sha256": "7c453d3cece5013994dc6ead76ddc40ff87627bbac4ea7831f622e88a8627634"
+    },
+    {
+      "path": "apps/backend-core/src/gateway/circuitBreaker.ts",
+      "zip_sha256": "c1209d10b7aedd9c39afa2827731d2425d680099ffd076930229b03151f26376",
+      "github_sha256": "927f5ec1e5ddc1cce8aa26197e730ba669e5230cc69c695cd5fb12ac283d552b"
+    },
+    {
+      "path": "apps/backend-core/src/gateway/connector.ts",
+      "zip_sha256": "015b747e660b9cf447d13f4faeebe94734e27656d208fc5601918747610855b8",
+      "github_sha256": "b13b44bf506f56f192ff5761cde91255b30fa5d2c56d4349a43f96c0fbbb8f87"
+    },
+    {
+      "path": "apps/backend-core/src/gateway/router.ts",
+      "zip_sha256": "492f2cefab1009feeaa489a4479597b7b06a71bb2bf96ce4d7ba50f4b85ebe9c",
+      "github_sha256": "becd3b8b8ef87a545eca2269049b2823c71f855ccc7b2d3f702370b1f822eeeb"
+    },
+    {
+      "path": "apps/backend-core/src/index.ts",
+      "zip_sha256": "ab7d4aef9ea8c1f07f8c9518da819278b0dab8d1ba9ab7c373adf3af6780da7a",
+      "github_sha256": "9e0d9178c11abd075c7f908e0bd60f50865f89e3e738d277623329b767ca17b3"
+    },
+    {
+      "path": "apps/backend-core/src/infra/clients.ts",
+      "zip_sha256": "44417165d96c6c1000c8d74eb9d66e9c40b4efe915af43da58fb5d37cbc96e38",
+      "github_sha256": "9a206c026232201445a082c9b83dafa056c50d93f69ac171d57d918613126c0c"
+    },
+    {
+      "path": "apps/backend-core/src/infra/initDb.ts",
+      "zip_sha256": "e137b8ca724a03727045ab059a6d2573a490777a3ef4af3bde5157eaf8387652",
+      "github_sha256": "de0d5e847dab523c9c8fb25293af99f9924f1308e6beae7889e8625fa0e09431"
+    },
+    {
+      "path": "apps/backend-core/src/ledger/refund.ts",
+      "zip_sha256": "ef399a1d04aac1c8d397567ccfa04fdc78483c3a259eb6a680745c764ea8941e",
+      "github_sha256": "b7aa51ebfcd5282752dab04a5bf1005f1b2c7488eb358f2112aced46a2dd9b8b"
+    },
+    {
+      "path": "apps/backend-core/src/ledger/repository.ts",
+      "zip_sha256": "c36aa59b0e2cb44b8357b53ecd1c90085af922b0355778b5155a669779859599",
+      "github_sha256": "f8703c292f2273ec0bf9e7856a32c7a17ce34a3132c3a1d41b082f52be43c32e"
+    },
+    {
+      "path": "apps/backend-core/src/ledger/schema.ts",
+      "zip_sha256": "eef1e17aba2b9973ab4a968d8279ff8308ceeea5b9d63113c457cd9e237eff01",
+      "github_sha256": "22b1b8b05f02638d3da56c2279fd9faf386c153b5000dbd3b95c4ff84d47977d"
+    },
+    {
+      "path": "apps/backend-core/src/persistence/ledgerDrainer.ts",
+      "zip_sha256": "84b228d5137be69a1e751a163c25831f64f1fa6012bd5aec7f5f0038c221bd6b",
+      "github_sha256": "6a96c1229b7d3b67ee86669ae20d0f9deefba3a16444c20e7d6f7a693e3a368a"
+    },
+    {
+      "path": "apps/backend-core/src/persistence/outboxStream.ts",
+      "zip_sha256": "2fc6eb553058e61e838857e92799813d4ceb03e042889fe86a36018cbf428834",
+      "github_sha256": "6ac659fb308f1b168679db865312e03ed73b1ea9ffda5bf87c80366530a49e40"
+    },
+    {
+      "path": "apps/backend-core/src/persistence/schema.sql",
+      "zip_sha256": "ef0bc520c3c6020394a4b4dd40ea02e4b784ed5a792287d6371e752bd038c0d3",
+      "github_sha256": "d0363b6aaacd748d2aa3fa6f9706988ad216a41b88a5d411d579e04ffb6bb9f1"
+    },
+    {
+      "path": "apps/backend-core/src/reconciliation/engine.ts",
+      "zip_sha256": "4273349d8a52b5ecb7175060fc1b364d0c30476631b10e524fdb5634ba544787",
+      "github_sha256": "282db1a3e403e664200a9166d60cda893b1cb426c5427649fe46dc913975b7d1"
+    },
+    {
+      "path": "apps/backend-core/src/reconciliation/fetcher.ts",
+      "zip_sha256": "5858fb6d3ef226da26943b54d4f24c233f5d61bdaf001f26bdc4439dc3bed8f3",
+      "github_sha256": "029eca11509af839540e2b94a87ce664588ec9cad82137830647b0f26d448e21"
+    },
+    {
+      "path": "apps/backend-core/src/tools/mockMerchant.ts",
+      "zip_sha256": "1ba148c18ec73003620d769625cac5915fd410c14b399bf26023e9acbe329dbf",
+      "github_sha256": "0e123df9ee5dfdc7b44a10c1fcf8a7d8d6ed8098d4a0f8c23453299c269be9ac"
+    },
+    {
+      "path": "apps/backend-core/src/tools/seedDemo.ts",
+      "zip_sha256": "ceeb61acafdadc6fc35e4b49c37bd57842fd719e1d322d565c6d5ff01109084b",
+      "github_sha256": "b908421b458311aef90dc19223288e3aff540a872724a352dcad0f07fbe83ece"
+    },
+    {
+      "path": "apps/backend-core/src/webhook/dispatcher.ts",
+      "zip_sha256": "c98b64099c28aaf209b522c7712efbe118aa26de380b9486b5effc29d138548f",
+      "github_sha256": "0e7532705d55fedc83ebbc7ccf0a7717602227190b986cdc76715d2a7e2a0e10"
+    },
+    {
+      "path": "apps/backend-core/src/webhook/signer.ts",
+      "zip_sha256": "0d70ab78232bbc3f8fc48d3ef5f273aa69d995a671c4a44c395deeb85645d26a",
+      "github_sha256": "556ee2d1a8a33a7384a623d8f3257f1125e57d8ae0c49a9af12b7d180fe31e52"
+    },
+    {
+      "path": "apps/backend-core/tests/api.spec.ts",
+      "zip_sha256": "7f0abb50a1a156f4d1037d091db778757130c91b5919b3b9bf8a1f1333d8210f",
+      "github_sha256": "75fea9ba8c2b9ad3c9cb1b682df95b8cb01c4c624d3125f0246215970a6870de"
+    },
+    {
+      "path": "apps/backend-core/tests/ledger_drainer.spec.ts",
+      "zip_sha256": "5aa9c9a4a3c6aa506f3f26e29ce9dd42db4be52a0cc3fc914201e241828fdc9d",
+      "github_sha256": "4173be641e5155b12a8225ca0656de1d3099f37a7c30884c49ea3c2a61815ed8"
+    },
+    {
+      "path": "apps/backend-core/tests/orchestrator.spec.ts",
+      "zip_sha256": "6c2df28fe76619782a4aa2cf1ce73b688734f7fbcbc17122e43bcdc7e5ced589",
+      "github_sha256": "9840927e1b2e11d51ad09a7d27c95b685669833c60b13cf3508696d7cbf09d3e"
+    },
+    {
+      "path": "apps/backend-core/tests/redis_idempotency.spec.ts",
+      "zip_sha256": "b1e4ee93d825de38ff606a165de05088e230bb2e4da8c7466c27a1690b850030",
+      "github_sha256": "9d34cec3e0f4a37ed6acfb6d2bf8a29236f44e8730ac8ba46e4756d3ce348bc4"
+    },
+    {
+      "path": "apps/backend-core/tests/router.spec.ts",
+      "zip_sha256": "c23964b5053910c81e94e9af9fd1af8a58fc1c23a79027004f3609ceee949680",
+      "github_sha256": "642f53e7d21ac79bc95655ce6003b75d14da13d110bf739457ab70e97684d42e"
+    },
+    {
+      "path": "apps/backend-core/tests/webhook.spec.ts",
+      "zip_sha256": "b53d49758aecccd8b50c6bba71f2016df72b0bdc42bd3eadc2d64972dddc99c0",
+      "github_sha256": "d3e930557925a5efd41b5a68c49df34c8a3fcc5b507c3ba61c883a96d888eb13"
+    },
+    {
+      "path": "apps/backend-core/tsconfig.json",
+      "zip_sha256": "ae92cdc0a397166f38fc65f034f5ddcd2a2ec019bb7c53ff54dcb3b87595d3f4",
+      "github_sha256": "ba611f9b902867bdd453b14582c8f473a6f09137d422fb351e1d6b332bd26068"
+    },
+    {
+      "path": "apps/frontend-vault/src/components/CardForm.tsx",
+      "zip_sha256": "1fe3ef062c5dc4da4e19959eb6ed0cec1bf12fa9d1ce14e722ebadf80ed9b4a7",
+      "github_sha256": "115d7bc3320c4ad9cc41c74b68c209e81d3a58a6d4c42e2f3855f803587c74ed"
+    },
+    {
+      "path": "package-lock.json",
+      "zip_sha256": "bdf743934f23d6e44b1f9a89aa052388b7daea528f133e3663115b87e9699705",
+      "github_sha256": "8ae3da90200c4df0d6e352584bdb0d22865df10ab9b0497cc7770f84e5f0bc76"
+    },
+    {
+      "path": "package.json",
+      "zip_sha256": "3768bbfac8fcf5a96befd4eb4c100e2ef151eea465e704d9dca55a8c895913d1",
+      "github_sha256": "45d14c665dac3079de56e0ce37e31c0049bb5e5fe79b313402c5ed37b9b1dde0"
+    }
+  ]
+}

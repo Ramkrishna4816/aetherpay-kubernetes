@@ -1,0 +1,40 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> aetherpay-monorepo@0.1.0 test
+> npm run test --workspace=@aetherpay/backend-core
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm.
+
+> @aetherpay/backend-core@0.1.0 test
+> vitest run
+
+
+ RUN  v2.1.9 /workspace/scratch/ce5a2e5e20af/work/s41work/apps/backend-core
+
+ ✓ tests/reconciliation.spec.ts (4 tests) 5ms
+ ✓ tests/ledger.spec.ts (4 tests) 9ms
+ ✓ tests/refund.spec.ts (3 tests) 8ms
+ ✓ tests/ledger_drainer.spec.ts (6 tests) 32ms
+ ✓ tests/orchestrator.spec.ts (12 tests) 53ms
+ ✓ tests/redis_idempotency.spec.ts (4 tests) 22ms
+ ✓ tests/atomic.integration.spec.ts (3 tests) 168ms
+ ✓ tests/rate_limit.spec.ts (3 tests) 13ms
+ ✓ tests/database_scalability.spec.ts (3 tests) 5ms
+ ✓ tests/events.spec.ts (4 tests) 8ms
+ ✓ tests/hardening.spec.ts (17 tests) 18ms
+ ✓ tests/api.spec.ts (20 tests) 350ms
+ ✓ tests/observability.spec.ts (3 tests) 9ms
+ ✓ tests/gateway.spec.ts (4 tests) 367ms
+   ✓ Day 6: Gateway Resilience & 3D-Secure > fails gracefully if the network drops persistently (exhausts retries) 357ms
+ ✓ tests/sql_ledger.spec.ts (1 test) 12ms
+ ✓ tests/webhook.spec.ts (5 tests) 82ms
+ ✓ tests/router.spec.ts (7 tests) 1411ms
+   ✓ Day 10: Multi-Acquirer Smart Routing & Failover > returns AllAcquirersExhaustedError when every acquirer in the cascade chain fails 455ms
+   ✓ Sprint 3.1: Gateway Reliability > opens a circuit after repeated upstream failures and skips that acquirer 622ms
+
+ Test Files  17 passed (17)
+      Tests  103 passed (103)
+   Start at  18:10:16
+   Duration  2.97s (transform 1.47s, setup 0ms, collect 12.13s, tests 2.57s, environment 5ms, prepare 1.97s)
+
+Live API smoke PASS: authorize, capture, replay, partial/full refund, cancellation, persisted reconciliation and ledger integrity.

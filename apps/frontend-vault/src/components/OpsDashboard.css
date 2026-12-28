@@ -1,0 +1,250 @@
+/* Layout & Canvas */
+.ledger-view-container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 20px 48px;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, monospace;
+}
+
+/* Page Header */
+.view-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #1e293b;
+  margin-bottom: 24px;
+}
+
+.view-header h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #f8fafc;
+  margin: 0 0 2px;
+}
+
+.view-header p {
+  font-size: 12px;
+  color: #64748b;
+  margin: 0;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  color: #f1f5f9;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.btn-secondary:hover {
+  background-color: #273549;
+  border-color: #475569;
+}
+
+/* Account Metrics Bar */
+.account-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background-color: #1e293b;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+
+.account-strip-item {
+  background-color: #0b0f19;
+  padding: 10px 14px;
+}
+
+.account-strip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.account-strip-balance {
+  font-size: 16px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+  color: #f8fafc;
+}
+
+/* Ledger Card Section */
+.ledger-surface {
+  background-color: #0b0f19;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+
+.ledger-surface-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background-color: #0e1422;
+  border-bottom: 1px solid #1e293b;
+}
+
+.surface-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Segmented Control */
+.segmented-control {
+  display: inline-flex;
+  gap: 2px;
+  background-color: #080c14;
+  border: 1px solid #1e293b;
+  border-radius: 4px;
+  padding: 2px;
+}
+
+.segment-btn {
+  background: transparent;
+  border: none;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.segment-btn.active {
+  background-color: #1e293b;
+  color: #f8fafc;
+}
+
+/* Tabular Double-Entry Ledger Table */
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  text-align: left;
+}
+
+.ledger-table th {
+  background-color: #0e1422;
+  color: #64748b;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 8px 14px;
+  border-bottom: 1px solid #1e293b;
+}
+
+.ledger-table td {
+  padding: 8px 14px;
+  border-bottom: 1px solid #141d2e;
+  color: #cbd5e1;
+}
+
+.ledger-table tr:hover td {
+  background-color: #0f172a;
+}
+
+.ledger-input-cell {
+  width: 120px;
+  text-align: right;
+}
+
+.ledger-input {
+  width: 100px;
+  background-color: #0e1422;
+  border: 1px solid #1e293b;
+  color: #f8fafc;
+  padding: 3px 6px;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  text-align: right;
+  border-radius: 3px;
+}
+
+.ledger-input:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+/* Invariant Balancing Footer */
+.ledger-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background-color: #080c14;
+  border-top: 1px solid #1e293b;
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.invariant-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.invariant-status.valid {
+  color: #10b981;
+}
+
+.invariant-status.invalid {
+  color: #f43f5e;
+}
+
+.totals-group {
+  display: flex;
+  gap: 20px;
+  color: #94a3b8;
+}
+
+.totals-group strong {
+  color: #f8fafc;
+}
+
+/* Upload Dropzone Section */
+.upload-surface {
+  background-color: #0b0f19;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.upload-area {
+  border: 1px dashed #334155;
+  border-radius: 4px;
+  padding: 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease;
+}
+
+.upload-area:hover {
+  border-color: #475569;
+}

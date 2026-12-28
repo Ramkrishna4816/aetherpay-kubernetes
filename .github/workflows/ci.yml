@@ -1,0 +1,51 @@
+name: AetherPay verification
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: aether_user
+          POSTGRES_PASSWORD: aether_password
+          POSTGRES_DB: aetherpay_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U aether_user -d aetherpay_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgres://aether_user:aether_password@127.0.0.1:5432/aetherpay_test
+      TEST_DATABASE_URL: postgres://aether_user:aether_password@127.0.0.1:5432/aetherpay_test
+      REDIS_URL: redis://127.0.0.1:6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run lint
+      - run: npm audit --audit-level=moderate
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:acceptance
+      - run: VITE_API_BASE_URL=https://api.example.test npm run build --workspace=frontend-vault -- --mode vercel
+
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run test:compose

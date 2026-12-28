@@ -1,0 +1,179 @@
+name: aetherpay-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+x-backend: &backend
+  logging: *logging
+  mem_limit: 512m
+  pids_limit: 200
+  image: "${AETHERPAY_BACKEND_IMAGE:-aetherpay-backend:local}"
+  pull_policy: never
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: ["/tmp"]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 25s
+
+x-app-env: &app-env
+  DATABASE_URL: "postgres://aether_app:${AETHERPAY_DB_PASSWORD:?Set AETHERPAY_DB_PASSWORD}@postgres:5432/${AETHERPAY_DB_NAME:-aetherpay}"
+  REDIS_URL: "redis://:${AETHERPAY_REDIS_PASSWORD:?Set AETHERPAY_REDIS_PASSWORD}@redis:6379"
+  WEBHOOK_ENCRYPTION_KEY: "${WEBHOOK_ENCRYPTION_KEY:?Set WEBHOOK_ENCRYPTION_KEY}"
+  ENABLE_CHAOS_ADMIN: "${ENABLE_CHAOS_ADMIN:-false}"
+  PG_POOL_MAX: "${PG_POOL_MAX:-12}"
+  DEMO_MODE: "${DEMO_MODE:-false}"
+  DEMO_DAILY_LIMIT: "${DEMO_DAILY_LIMIT:-300}"
+  DEMO_RECEIVER_ORIGIN: http://api:3000
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 60s
+    networks: [data]
+    environment:
+      POSTGRES_USER: aether_owner
+      POSTGRES_DB: "${AETHERPAY_DB_NAME:-aetherpay}"
+      POSTGRES_PASSWORD: "${AETHERPAY_DB_OWNER_PASSWORD:?Set AETHERPAY_DB_OWNER_PASSWORD}"
+      AETHERPAY_DB_PASSWORD: "${AETHERPAY_DB_PASSWORD:?Set AETHERPAY_DB_PASSWORD}"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/10-application-role.sh:/docker-entrypoint-initdb.d/10-application-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "aether_owner", "-d", "${AETHERPAY_DB_NAME:-aetherpay}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 192m
+    security_opt: ["no-new-privileges:true"]
+    networks: [data]
+    environment:
+      REDISCLI_AUTH: "${AETHERPAY_REDIS_PASSWORD:?Set AETHERPAY_REDIS_PASSWORD}"
+    command: ["sh", "-ec", "exec docker-entrypoint.sh redis-server --appendonly yes --maxmemory 96mb --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # The only service that builds. The API and worker reuse this image, so run "build migrate" first.
+  migrate:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: apps/backend-core/Dockerfile
+    restart: "no"
+    networks: [data]
+    environment:
+      DATABASE_URL: "postgres://aether_owner:${AETHERPAY_DB_OWNER_PASSWORD:?Set AETHERPAY_DB_OWNER_PASSWORD}@postgres:5432/${AETHERPAY_DB_NAME:-aetherpay}"
+    command: ["node", "apps/backend-core/dist/infra/initDb.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *backend
+    networks: [edge, data]
+    environment:
+      <<: *app-env
+      APP_ROLE: api
+      HOST: 0.0.0.0
+      PORT: 3000
+      TRUST_PROXY_HOPS: 1
+      CORS_ORIGIN: "${CORS_ORIGIN:?Set CORS_ORIGIN}"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+
+  worker:
+    <<: *backend
+    networks: [worker_egress, data]
+    environment:
+      <<: *app-env
+      APP_ROLE: worker
+      PORT: 3001
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 6s
+      retries: 6
+
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+    init: true
+    networks: [data]
+    environment:
+      PGHOST: postgres
+      PGUSER: aether_owner
+      PGPASSWORD: "${AETHERPAY_DB_OWNER_PASSWORD:?Set AETHERPAY_DB_OWNER_PASSWORD}"
+      PGDATABASE: "${AETHERPAY_DB_NAME:-aetherpay}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+    entrypoint: ["sh", "/backup.sh"]
+    volumes:
+      - ./deploy/postgres/backup.sh:/backup.sh:ro
+      - "${AETHERPAY_BACKUP_DIR:-./backups}:/backups"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    mem_limit: 192m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: "${API_DOMAIN:?Set API_DOMAIN}"
+      ACME_EMAIL: "${ACME_EMAIL:?Set ACME_EMAIL}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  data:
+    internal: true
+  edge:
+  worker_egress:
+
+volumes:
+  # Used only when AETHERPAY_BACKUP_DIR names it, as the smoke test does.
+  backup_data:
+  postgres_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

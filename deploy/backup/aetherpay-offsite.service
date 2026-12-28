@@ -1,0 +1,9 @@
+[Unit]
+Description=Copy AetherPay database dumps off this server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/aetherpay/restic.env
+ExecStart=/bin/sh /opt/aetherpay/current/deploy/backup/offsite.sh

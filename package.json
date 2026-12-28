@@ -1,0 +1,31 @@
+{
+  "name": "aetherpay-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace=@aetherpay/backend-core",
+    "dev:backend": "npm run dev --workspace=@aetherpay/backend-core",
+    "dev:frontend": "npm run dev --workspace=apps/frontend-vault",
+    "build": "npm run build --workspaces",
+    "lint": "npm run lint --workspace=frontend-vault",
+    "migrate": "npm run migrate --workspace=@aetherpay/backend-core",
+    "provision:dashboard": "npm run provision:dashboard --workspace=@aetherpay/backend-core --",
+    "start:backend": "npm run start --workspace=@aetherpay/backend-core",
+    "demo:webhook": "npm run demo:webhook --workspace=@aetherpay/backend-core",
+    "test:compose": "node scripts/compose-smoke.mjs",
+    "test:acceptance": "node scripts/acceptance.mjs",
+    "test:demo": "node scripts/demo-smoke.cjs",
+    "test:browser": "node scripts/browser-smoke.cjs",
+    "test:smoke": "node scripts/api-smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.62.1",
+    "typescript": "^5.5.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

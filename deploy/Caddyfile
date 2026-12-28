@@ -1,0 +1,24 @@
+{
+	email {$ACME_EMAIL}
+	admin off
+}
+
+{$API_DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), geolocation=(), microphone=()"
+		-Server
+	}
+	request_body {
+		max_size 1MB
+	}
+	# The demo webhook receiver is for the worker on the private network only.
+	@internal path /demo-receiver /demo-receiver/*
+	respond @internal 404
+	reverse_proxy api:3000
+}

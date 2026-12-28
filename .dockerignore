@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/backend-core/
+!apps/backend-core/package.json
+!apps/backend-core/tsconfig.json
+!apps/backend-core/src/
+!apps/backend-core/src/**
+!apps/frontend-vault/
+!apps/frontend-vault/package.json
+**/.env*
