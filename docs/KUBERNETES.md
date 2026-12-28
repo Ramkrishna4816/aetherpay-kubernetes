@@ -92,7 +92,7 @@ K3s includes Traefik (ingress), local volumes, network policies and metrics-serv
 ## 3. Prepare the cluster
 
 ```bash
-git clone https://github.com/YOUR_ACCOUNT/aetherpay.git && cd aetherpay
+git clone https://github.com/Ramkrishna4816/aetherpay-kubernetes.git && cd aetherpay-kubernetes
 kubectl apply -f deploy/kubernetes/namespace.yaml -f deploy/kubernetes/traefik-config.yaml
 sh deploy/kubernetes/create-secrets.sh
 helm upgrade --install cert-manager oci://quay.io/jetstack/charts/cert-manager --version v1.22.0 \
@@ -105,11 +105,21 @@ Show the four secrets once and save them in a password manager. Backups cannot b
 kubectl -n aetherpay get secret aetherpay-secrets -o go-template='{{range $k, $v := .data}}{{$k}}={{$v | base64decode}}{{"\n"}}{{end}}'
 ```
 
-**Image access.** GitHub creates new packages as private. Either make the three `aetherpay-*` packages public in their settings, or create a token with only `read:packages`, store it in the cluster, and add `--set 'image.pullSecrets={ghcr}'` to the Helm commands:
+### Published images
+
+| Package | Visibility on 28 December 2026 |
+| --- | --- |
+| `ghcr.io/ramkrishna4816/aetherpay-api` | Private |
+| `ghcr.io/ramkrishna4816/aetherpay-worker` | Private |
+| `ghcr.io/ramkrishna4816/aetherpay-frontend` | Private |
+
+They stay private for now. A package's visibility is separate from the repository's, so a public repository does not make them public. The owner can change each one in its package settings, but GitHub does not allow a public package to become private again.
+
+While they are private, a server needs a token to download them. Create one with only `read:packages`, store it in the cluster, and add `--set 'image.pullSecrets={ghcr}'` to the Helm commands. `deploy.yml` does not set this, so add `pullSecrets: [ghcr]` under `image` in `values-prod.yaml` before using it:
 
 ```bash
 read -rsp 'Token: ' TOKEN; echo
-kubectl -n aetherpay create secret docker-registry ghcr --docker-server=ghcr.io --docker-username=YOUR_ACCOUNT --docker-password="$TOKEN"; unset TOKEN
+kubectl -n aetherpay create secret docker-registry ghcr --docker-server=ghcr.io --docker-username=ramkrishna4816 --docker-password="$TOKEN"; unset TOKEN
 ```
 
 ## 4. Hostname and HTTPS
@@ -126,14 +136,14 @@ Browsers do not trust staging certificates. When it works, install without that 
 
 ## 5. Install, upgrade, roll back and uninstall
 
-`TAG` is the full commit SHA of a published release.
+`TAG` is the full commit SHA of a published release. If you use your own fork, change `ramkrishna4816` to your account.
 
 ```bash
 export TAG=FULL_COMMIT_SHA HOST=203-0-113-10.sslip.io EMAIL=you@example.com
 
 # Install, and also upgrade: run it again with a new TAG
 helm upgrade --install aetherpay deploy/helm/aetherpay -n aetherpay -f deploy/helm/aetherpay/values-prod.yaml \
-  --set image.registry=ghcr.io/YOUR_ACCOUNT --set image.tag=$TAG \
+  --set image.registry=ghcr.io/ramkrishna4816 --set image.tag=$TAG \
   --set ingress.host=$HOST --set ingress.letsEncrypt.email=$EMAIL \
   --rollback-on-failure --timeout 8m
 
@@ -163,6 +173,8 @@ unset PASSWORD
 ## 6. Deploy from GitHub Actions
 
 `ci.yml` runs on every push: lint, tests, builds, Compose test, manifest checks, the K3s test, then a vulnerability scan. Only a push to `main` that passes all of it publishes images, tagged with the commit SHA, for AMD64 and ARM64.
+
+`ci.yml` has [run successfully](VERIFICATION.md#github-actions-results). **`deploy.yml` has never been run**, because there is no server yet.
 
 `deploy.yml` never starts by itself. Someone runs it and enters a commit. It confirms that the commit is on `main` and its images were published, connects, and undoes the release if it does not become healthy.
 

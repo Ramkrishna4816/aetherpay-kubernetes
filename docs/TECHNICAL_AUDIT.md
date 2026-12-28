@@ -1,5 +1,7 @@
 # AetherPay technical audit
 
+> Historical record of the code as it was on 14 November 2026. It does not describe the current version. See [VERIFICATION.md](VERIFICATION.md) for the current state and known limitations.
+
 Audited 14 November 2026. Source: supplied `aetherpay-sprint4.3-production-operations-buildfix(1).zip`. The handover names `(2)`, which was not supplied. No assumption was made that the two archives are identical.
 
 ## Executive assessment

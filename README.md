@@ -1,10 +1,12 @@
 # AetherPay
 
-AetherPay is a simulated payment operations application. The React dashboard talks to an Express API. PostgreSQL stores payments, journal entries, operations, reconciliation runs, credentials and the webhook queue. Redis coordinates request rate limits. The Vercel frontend and Docker backend are packaged separately.
+[![AetherPay verification](https://github.com/Ramkrishna4816/aetherpay-kubernetes/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ramkrishna4816/aetherpay-kubernetes/actions/workflows/ci.yml)
+
+AetherPay is a simulated payment operations application. The React dashboard talks to an Express API. PostgreSQL stores payments, journal entries, operations, reconciliation runs, credentials and the webhook queue. Redis coordinates request rate limits. It runs locally with Docker Compose, or on a server with Kubernetes or Compose. All payments are simulated.
 
 ## Local startup
 
-Use Node.js 22.12 or newer, npm and Docker Compose. Run the following from this directory. On Windows PowerShell, use `npm.cmd` if the local execution policy blocks `npm.ps1`.
+Use Node.js 22.12 or newer, npm and Docker Compose. Clone the repository and run the following from its folder. On Windows PowerShell, use `npm.cmd` if the local execution policy blocks `npm.ps1`.
 
 ```powershell
 Copy-Item .env.example .env
@@ -91,8 +93,8 @@ There are two ways to run it on a server:
 - **Kubernetes:** a Helm chart for single-node K3s, with automatic HTTPS, updates without downtime, rollback and backups. See the [deployment guide](docs/KUBERNETES.md), [architecture diagram](docs/ARCHITECTURE.md) and [demonstration guide](docs/KUBERNETES_DEMO.md). `npm run test:k8s` tests it on a disposable cluster and needs only Docker and Node.
 - **Docker Compose with Vercel:** described below.
 
-GitHub Actions checks every push, publishes scanned AMD64 and ARM64 images from `main`, and deploys only when someone runs the deploy workflow. No public deployment exists yet.
+GitHub Actions checks every push, publishes scanned AMD64 and ARM64 images from `main`, and deploys only when someone runs the deploy workflow. No public deployment exists yet, and the published images are [private for now](docs/KUBERNETES.md#published-images).
 
-The [deployment runbook](docs/DEPLOYMENT.md) contains the Vercel settings, environment reference, Compose and HTTPS commands, and the public demo settings. [Backup, rollback and recovery](docs/RECOVERY.md) and [DigitalOcean Bangalore](docs/DEPLOY_DIGITALOCEAN.md) have their own guides. [Verification](docs/VERIFICATION.md) records the results for this workspace. The [technical audit](docs/TECHNICAL_AUDIT.md), earlier [implementation status](docs/IMPLEMENTATION_STATUS.md), and numbered sprint files describe the imported baseline.
+The [deployment runbook](docs/DEPLOYMENT.md) contains the Vercel settings, environment reference, Compose and HTTPS commands, and the public demo settings. [Backup, rollback and recovery](docs/RECOVERY.md) and [DigitalOcean Bangalore](docs/DEPLOY_DIGITALOCEAN.md) have their own guides. [Verification](docs/VERIFICATION.md) records what was tested, including the GitHub Actions run, and what was not. The [technical audit](docs/TECHNICAL_AUDIT.md), earlier [implementation status](docs/IMPLEMENTATION_STATUS.md), and numbered sprint files describe the imported baseline.
 
 All gateway adapters are simulators. The challenge is a simulated action and the webhook delivery contract is at least once. A merchant should deduplicate by the stable webhook event ID. The system uses manual settlement uploads for capture reconciliation. Gateway circuit and chaos state are kept per merchant in the API process and reset with it, as do API request counters. No production deployment is part of the local acceptance workflow.

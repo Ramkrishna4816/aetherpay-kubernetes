@@ -18,7 +18,7 @@ Use the root [README](../../README.md) for local startup and the [deployment run
 | `GET` or `POST /api/webhooks/endpoints`, `PATCH /api/webhooks/endpoints/:id` | List, register or change endpoint activation. |
 | `GET /api/webhooks/deliveries`, `GET /api/webhooks/deliveries/:id`, `POST /api/webhooks/deliveries/:id/replay` | Inspect delivery and attempt history or retry dead letters. |
 | `GET` or `POST /api/credentials`, `DELETE /api/credentials/:id` | List, create or revoke merchant credentials. |
-| `GET /health`, `GET /ready`, `GET /metrics` | Health, readiness, and system-admin process metrics. |
+| `GET /live`, `GET /health`, `GET /ready`, `GET /metrics` | Liveness without dependency checks, health, readiness, and system-admin process metrics. |
 
 All payment writes require an `Idempotency-Key` of 8–255 visible ASCII characters. For a lost or uncertain response, send the same key and request. Reusing the key with different inputs produces a conflict. PostgreSQL maintains the operation and any simulator reply through a process restart. Different operations on one payment are serialized.
 

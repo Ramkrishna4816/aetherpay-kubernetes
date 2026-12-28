@@ -14,7 +14,8 @@ Run on Windows 11 with Node 22.21.0, Docker 29.1.3, PostgreSQL 16.15 (local suit
 | Vercel install and build in an isolated copy | Passed. The bundle contains the HTTPS API origin and no loopback address. A localhost origin is rejected. |
 | Caddy | `/demo-receiver` returned 404, including case, encoding and slash variants. |
 | Backup loop | Wrote on start, kept running, and pruned to `BACKUP_KEEP`. With PostgreSQL stopped, it reported the failure, wrote no file and kept the existing dumps. |
-| VPS, public DNS, certificate issue, Vercel hosting, GitHub Actions | **Not run.** Nothing has been deployed. |
+| GitHub Actions | Passed. See [GitHub Actions results](#github-actions-results). |
+| VPS, public DNS, certificate issue, Vercel hosting | **Not run.** Nothing has been deployed. |
 | Off-server backup upload and rebuild on a new server | **Not run.** The upload script was only checked with a stand-in for restic. |
 | Load testing | **Not run.** No throughput claim. |
 
@@ -51,7 +52,33 @@ Run on 28 December 2026 by `npm run test:k8s`, on a disposable single-node K3s v
 
 Whole-cluster use at rest was about 1.2 GB of memory, including cert-manager and the test certificate server.
 
-**Not run:** a real server or cloud account, Oracle Cloud, public DNS with Let's Encrypt itself, GitHub Actions, publishing to the registry, the SSH tunnel used by `deploy.yml`, off-server backup copies, and load testing. The workflow files passed `actionlint` only. Autoscaling is not configured.
+**Not run:** a real server or cloud account, Oracle Cloud, public DNS with Let's Encrypt itself, the `deploy.yml` workflow and its SSH tunnel, off-server backup copies, and load testing. Autoscaling is not configured.
+
+## GitHub Actions results
+
+[Run 52303550064](https://github.com/Ramkrishna4816/aetherpay-kubernetes/actions/runs/52303550064) of `ci.yml` tested commit `7769f58` on 28 December 2026, on GitHub's AMD64 Ubuntu runners. All seven jobs passed in about 10 minutes.
+
+| Job | Result |
+| --- | --- |
+| `verify` | Passed. Lint, build, `npm audit` with 0 vulnerabilities, 140 tests in 25 files with none failed or skipped, local acceptance with both browser suites, and the Vercel build. |
+| `compose` | Passed. The production Compose test, including tenant isolation, the HTTPS edge and PostgreSQL restore. |
+| `manifests` | Passed. Helm chart lint, manifest schema checks, the check that the plain manifests match the chart, and `actionlint`. |
+| `kubernetes` | Passed in 355 seconds on K3s v1.37.4. HTTPS from the Pebble test server, restricted networking, browser demo, rolling update (848 requests, 0 failed), broken release and Helm rollback (2,648 requests, 0 failed), scaling, probes, node restart, backup and restore, and reinstall with the same data. |
+| `images` (API, worker, frontend) | Passed. Each image was built and scanned with Grype, which found no vulnerability with an available fix. The scan covers the AMD64 build, and does not report vulnerabilities that have no fix yet. |
+| Publishing | Passed. All three images are in GitHub Container Registry for AMD64 and ARM64, tagged with the full commit SHA. The ARM64 images have not run on real ARM hardware. |
+
+[The deployment guide](KUBERNETES.md#published-images) records who can download the images.
+
+## Repository security review
+
+Done on 28 December 2026, to prepare the repository for public release.
+
+| Check | Result |
+| --- | --- |
+| Secrets in all files and Git history | None found by Gitleaks, TruffleHog and a manual search. Every scanner match was a test value or a password placeholder. |
+| Environment files, private keys, database dumps, Kubernetes Secrets | None committed. The `.env` examples hold blanks, sample settings and the local development password. |
+| Workflow credentials | Workflows use GitHub's own short-lived token and named secrets. The only written password belongs to the temporary CI database. |
+| Deploy account | Tested against a K3s API server. It could not read or change anything in another namespace, create a role or token, or run a privileged pod. Outside its namespace it can read only the public certificate list that Kubernetes shows to every service account. It can read this namespace's own Secrets. |
 
 The sections below are the earlier history. Statements there about blocked checks or open advisories are superseded.
 
