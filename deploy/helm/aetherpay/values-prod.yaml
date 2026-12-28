@@ -1,0 +1,14 @@
+# One small public server. Pass the release with --set image.tag=...
+image:
+  registry: ghcr.io/ramkrishna4816
+frontend:
+  replicas: 2
+ingress:
+  host: aetherpay.example.com
+  letsEncrypt:
+    enabled: true
+    email: ops@example.com
+postgres:
+  storage: { size: 10Gi }
+backup:
+  storage: { size: 10Gi }

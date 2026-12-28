@@ -1,0 +1,61 @@
+{{- if .Values.backup.enabled }}
+{{- $scope := dict "root" . "component" "backup" -}}
+# These dumps are on the same server as the database. docs/KUBERNETES.md explains how to copy them elsewhere.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  {{- include "aetherpay.meta" $scope | nindent 2 }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  {{- include "aetherpay.storage" .Values.backup.storage | nindent 2 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  {{- include "aetherpay.meta" $scope | nindent 2 }}
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            {{- include "aetherpay.labels" $scope | nindent 12 }}
+        spec:
+          {{- include "aetherpay.pod" (dict "root" . "user" 999 "restartPolicy" "Never") | nindent 10 }}
+          containers:
+            - name: backup
+              image: {{ .Values.postgres.image }}
+              # A new pod is refused for a moment, until the network policies learn its address.
+              command: [sh, -ec, "until pg_isready --quiet --timeout=3; do sleep 1; done; exec sh /scripts/backup.sh once"]
+              env:
+                - { name: PGHOST, value: aetherpay-postgres }
+                - { name: PGUSER, value: aether_owner }
+                - { name: PGDATABASE, value: {{ .Values.postgres.database }} }
+                - { name: BACKUP_KEEP, value: {{ .Values.backup.keep | quote }} }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: {{ .Values.existingSecret }}, key: AETHERPAY_DB_OWNER_PASSWORD }
+              {{- include "aetherpay.locked" . | nindent 14 }}
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+          volumes:
+            - name: backups
+              persistentVolumeClaim: { claimName: aetherpay-backup }
+            - name: scripts
+              configMap:
+                name: aetherpay-scripts
+                items: [{ key: backup.sh, path: backup.sh }]
+{{- end }}

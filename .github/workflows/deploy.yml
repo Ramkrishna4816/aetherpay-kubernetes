@@ -1,0 +1,75 @@
+# Deploys one published commit. It never starts by itself: someone must run it, and the "production"
+# environment should also require a reviewer. docs/KUBERNETES.md lists the settings it needs.
+name: Deploy to Kubernetes
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full commit SHA from main whose images are published
+        required: true
+        type: string
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.APP_HOST }}
+    env:
+      COMMIT: ${{ inputs.commit }}
+      APP_HOST: ${{ vars.APP_HOST }}
+      ACME_EMAIL: ${{ vars.ACME_EMAIL }}
+      SSH_TARGET: ${{ vars.SSH_TARGET }}
+      OWNER: ${{ github.repository_owner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: Check the request
+        run: |
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo '::error::Enter the full 40-character commit SHA.'; exit 1; }
+          for name in APP_HOST ACME_EMAIL SSH_TARGET; do [ -n "${!name}" ] || { echo "::error::Set the $name variable."; exit 1; }; done
+          git merge-base --is-ancestor "$COMMIT" HEAD || { echo '::error::That commit is not on main.'; exit 1; }
+          git checkout --quiet --detach "$COMMIT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Images are published only after every check passed, so their presence is the proof.
+      - name: Confirm that the images were published
+        run: for component in api worker frontend; do docker buildx imagetools inspect "ghcr.io/${OWNER,,}/aetherpay-$component:$COMMIT" > /dev/null; done
+      - name: Open a tunnel to the cluster
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          KUBECONFIG_CONTENT: ${{ secrets.KUBECONFIG }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/access"
+          printf '%s\n' "$SSH_KEY" > "$RUNNER_TEMP/access/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/access/known_hosts"
+          printf '%s\n' "$KUBECONFIG_CONTENT" > "$RUNNER_TEMP/access/config"
+          ssh -f -N -i "$RUNNER_TEMP/access/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/access/known_hosts" -o ExitOnForwardFailure=yes \
+            -L 127.0.0.1:6443:127.0.0.1:6443 "$SSH_TARGET"
+      - name: Install the release, undoing it if it does not become healthy
+        run: |
+          docker run --rm --network host --user "$(id -u)" -e HOME=/tmp -e KUBECONFIG=/access/config \
+            -v "$RUNNER_TEMP/access:/access:ro" -v "$PWD/deploy/helm:/charts:ro" alpine/helm:4.3.3 \
+            --namespace aetherpay upgrade --install aetherpay /charts/aetherpay -f /charts/aetherpay/values-prod.yaml \
+            --set-string "image.registry=ghcr.io/${OWNER,,}" --set-string "image.tag=$COMMIT" \
+            --set-string "ingress.host=$APP_HOST" --set-string "ingress.letsEncrypt.email=$ACME_EMAIL" \
+            --rollback-on-failure --timeout 8m
+      - name: Check the public site
+        run: |
+          curl --fail --silent --show-error --retry 12 --retry-delay 10 --retry-all-errors --max-time 10 "https://$APP_HOST/ready"
+          KUBECONFIG="$RUNNER_TEMP/access/config" kubectl get deployments,statefulsets,pods
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/access"

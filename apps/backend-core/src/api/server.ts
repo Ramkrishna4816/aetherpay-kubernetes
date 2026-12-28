@@ -123,6 +123,8 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
   }
   app.use(express.json({ limit: "512kb" }));
 
+  // Liveness must not depend on PostgreSQL or Redis. Restarting this process cannot repair them.
+  app.get("/live", (_req, res) => res.json({ status: "alive" }));
   app.get("/health", asyncRoute(async (_req, res) => {
     const state = await dependencyStatus();
     res.status(state.status === "ok" ? 200 : 503).json({ ...state, service: "AetherPay API Engine" });

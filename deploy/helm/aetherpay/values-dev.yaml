@@ -1,0 +1,9 @@
+# A local cluster with images imported by hand and Traefik's self-signed certificate.
+image:
+  tag: dev
+ingress:
+  host: aetherpay.localhost
+postgres:
+  storage: { size: 1Gi }
+backup:
+  storage: { size: 1Gi }

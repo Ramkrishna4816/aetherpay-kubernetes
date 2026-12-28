@@ -1,0 +1,70 @@
+# Shared defaults. Use them with values-dev.yaml or values-prod.yaml.
+
+image:
+  registry: ""             # for example ghcr.io/your-account
+  tag: ""                  # required, one tag per release
+  pullPolicy: IfNotPresent
+  pullSecrets: []          # names of image pull secrets, only for a private registry
+
+# Created outside the chart by deploy/kubernetes/create-secrets.sh. Its values never enter Helm.
+existingSecret: aetherpay-secrets
+
+api:
+  replicas: 1              # circuit breakers and fault settings live in process memory
+  resources:
+    requests: { cpu: 100m, memory: 160Mi }
+    limits: { cpu: "1", memory: 512Mi }
+
+worker:
+  replicas: 1
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 384Mi }
+
+frontend:
+  replicas: 1
+  resources:
+    requests: { cpu: 10m, memory: 16Mi }
+    limits: { cpu: 200m, memory: 64Mi }
+
+config:
+  demoMode: true
+  demoDailyLimit: 300
+  enableChaosAdmin: false
+  pgPoolMax: 12
+
+postgres:
+  image: postgres:17
+  database: aetherpay
+  storage: { size: 5Gi, className: "" }   # an empty class uses the cluster default
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+redis:
+  image: redis:7
+  maxMemory: 96mb
+  storage: { size: 1Gi, className: "" }
+  resources:
+    requests: { cpu: 20m, memory: 32Mi }
+    limits: { cpu: 250m, memory: 192Mi }
+
+backup:
+  enabled: true
+  schedule: "15 2 * * *"   # UTC
+  keep: 14
+  storage: { size: 5Gi, className: "" }
+
+ingress:
+  className: traefik
+  host: ""                 # required
+  # Traefik's own certificate is self-signed. Turn this on for a trusted one.
+  letsEncrypt:
+    enabled: false         # needs cert-manager
+    email: ""
+    server: https://acme-v02.api.letsencrypt.org/directory
+    caBundle: ""           # only for a private test authority
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: kube-system   # where Traefik runs

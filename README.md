@@ -86,6 +86,13 @@ Run `npm run test:compose` to test the production API and worker on a local Linu
 
 ## Deployment and scope
 
+There are two ways to run it on a server:
+
+- **Kubernetes:** a Helm chart for single-node K3s, with automatic HTTPS, updates without downtime, rollback and backups. See the [deployment guide](docs/KUBERNETES.md), [architecture diagram](docs/ARCHITECTURE.md) and [demonstration guide](docs/KUBERNETES_DEMO.md). `npm run test:k8s` tests it on a disposable cluster and needs only Docker and Node.
+- **Docker Compose with Vercel:** described below.
+
+GitHub Actions checks every push, publishes scanned AMD64 and ARM64 images from `main`, and deploys only when someone runs the deploy workflow. No public deployment exists yet.
+
 The [deployment runbook](docs/DEPLOYMENT.md) contains the Vercel settings, environment reference, Compose and HTTPS commands, and the public demo settings. [Backup, rollback and recovery](docs/RECOVERY.md) and [DigitalOcean Bangalore](docs/DEPLOY_DIGITALOCEAN.md) have their own guides. [Verification](docs/VERIFICATION.md) records the results for this workspace. The [technical audit](docs/TECHNICAL_AUDIT.md), earlier [implementation status](docs/IMPLEMENTATION_STATUS.md), and numbered sprint files describe the imported baseline.
 
 All gateway adapters are simulators. The challenge is a simulated action and the webhook delivery contract is at least once. A merchant should deduplicate by the stable webhook event ID. The system uses manual settlement uploads for capture reconciliation. Gateway circuit and chaos state are kept per merchant in the API process and reset with it, as do API request counters. No production deployment is part of the local acceptance workflow.

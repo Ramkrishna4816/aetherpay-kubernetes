@@ -1,0 +1,1076 @@
+# Generated from the Helm chart by "npm run k8s:render". Do not edit.
+# Replace RELEASE, aetherpay.example.com and ops@example.com before applying.
+---
+# Source: aetherpay/templates/network-policy.yaml
+# Everything in this namespace is closed unless a policy below opens it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-default-deny
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: default-deny
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-frontend
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: frontend } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ port: 8080 }]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-api
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: api
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+        # The worker delivers demo webhooks to the receiver built into the API.
+        - podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+      ports: [{ port: 3000 }]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-data
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: data
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [postgres, redis] }]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [api, worker, backup] }]
+      ports: [{ port: 5432 }, { port: 6379 }]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-clients
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: clients
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [api, worker, backup] }]
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [postgres, redis] }]
+      ports: [{ port: 5432 }, { port: 6379 }]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+# Webhooks may go to the internet, never to private addresses or the cloud metadata service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-webhooks
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: webhooks
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/component: api } } }]
+      ports: [{ port: 3000 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4]
+
+---
+# Source: aetherpay/templates/network-policy.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: aetherpay-certificate-check
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: certificate-check
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  podSelector: { matchLabels: { acme.cert-manager.io/http01-solver: "true" } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }
+      ports: [{ port: 8089 }]
+
+---
+# Source: aetherpay/templates/config.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aetherpay
+  namespace: aetherpay
+automountServiceAccountToken: false
+
+---
+# Source: aetherpay/templates/config.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aetherpay-config
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: config
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+data:
+  CORS_ORIGIN: https://aetherpay.example.com
+  TRUST_PROXY_HOPS: "1"
+  PG_POOL_MAX: "12"
+  ENABLE_CHAOS_ADMIN: "false"
+  DEMO_MODE: "true"
+  DEMO_DAILY_LIMIT: "300"
+  DEMO_RECEIVER_ORIGIN: http://aetherpay-api:3000
+
+---
+# Source: aetherpay/templates/config.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aetherpay-scripts
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: scripts
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+data:
+  10-application-role.sh: |
+    #!/bin/sh
+    set -eu
+  
+    owner_password=${POSTGRES_PASSWORD:-}
+    application_password=${AETHERPAY_DB_PASSWORD:-}
+    if [ "${#owner_password}" -lt 20 ] || [ "${#application_password}" -lt 20 ] || [ "$owner_password" = "$application_password" ]; then
+      printf '%s\n' 'Use distinct PostgreSQL owner and application passwords of at least 20 characters.' >&2
+      exit 1
+    fi
+  
+    psql --no-psqlrc --set=ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<'SQL'
+    \getenv app_password AETHERPAY_DB_PASSWORD
+    CREATE ROLE aether_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'app_password';
+    REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+    GRANT USAGE ON SCHEMA public TO aether_app;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO aether_app;
+    ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO aether_app;
+    SQL
+  backup.sh: |
+    #!/bin/sh
+    # Writes a verified custom-format dump daily and keeps the newest ones. Pass "once" for a single backup.
+    set -eu
+    umask 077
+    keep=${BACKUP_KEEP:-14}
+  
+    backup() {
+      target="/backups/${PGDATABASE}-$(date -u +%Y%m%dT%H%M%SZ).dump"
+      trap 'rm -f -- "$target.partial"' EXIT
+      pg_dump --format=custom --file="$target.partial"
+      pg_restore --list "$target.partial" >/dev/null
+      mv "$target.partial" "$target"
+      printf '%s\n' "Backup written: $target"
+      ls -1t /backups/"$PGDATABASE"-*.dump | tail -n "+$((keep + 1))" | while IFS= read -r old; do rm -- "$old"; done
+    }
+  
+    if [ "${1:-}" = once ]; then backup; exit; fi
+    while :; do
+      # A separate shell, because "set -e" is ignored inside an "if" condition.
+      if sh "$0" once; then sleep 86400 & else printf '%s\n' 'Backup failed. Retrying in 10 minutes.' >&2; sleep 600 & fi
+      wait $!
+    done
+
+---
+# Source: aetherpay/templates/backup.yaml
+# These dumps are on the same server as the database. docs/KUBERNETES.md explains how to copy them elsewhere.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: aetherpay-backup
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: backup
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 10Gi }
+
+---
+# Source: aetherpay/templates/api.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aetherpay-api
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: api
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: api
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+
+---
+# Source: aetherpay/templates/frontend.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aetherpay-frontend
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: frontend
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+
+---
+# Source: aetherpay/templates/postgres.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aetherpay-postgres
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: postgres
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: postgres
+  ports:
+    - { name: postgres, port: 5432, targetPort: postgres }
+
+---
+# Source: aetherpay/templates/redis.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: aetherpay-redis
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: redis
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: redis
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }
+
+---
+# Source: aetherpay/templates/api.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aetherpay-api
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: api
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 180
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aetherpay
+      app.kubernetes.io/instance: aetherpay
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/instance: aetherpay
+        app.kubernetes.io/component: api
+      annotations:
+        checksum/config: ca7a1d0fddf2e534ac739a709d51a7b985fb6d8dc6028aba119abf8272f700f0
+    spec:
+      serviceAccountName: aetherpay
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 35
+      initContainers:
+        - name: wait-for-postgres
+          image: ghcr.io/ramkrishna4816/aetherpay-api:RELEASE
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - -e
+            - |
+              const net = require("node:net");
+              const attempt = () => {
+                const socket = net.connect(5432, "aetherpay-postgres", () => process.exit(0));
+                socket.setTimeout(2000, () => socket.destroy(new Error("timeout")));
+                socket.on("error", () => setTimeout(attempt, 1000));
+              };
+              attempt();
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: &initResources
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 192Mi }
+        # Safe to run from several pods. An advisory lock serialises it and finished migrations are skipped.
+        - name: migrate
+          image: ghcr.io/ramkrishna4816/aetherpay-api:RELEASE
+          imagePullPolicy: IfNotPresent
+          command: [node, apps/backend-core/dist/infra/initDb.js]
+          env:
+            - name: AETHERPAY_DB_OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_OWNER_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://aether_owner:$(AETHERPAY_DB_OWNER_PASSWORD)@aetherpay-postgres:5432/aetherpay
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: *initResources
+      containers:
+        - name: api
+          image: ghcr.io/ramkrishna4816/aetherpay-api:RELEASE
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3000 }
+          envFrom:
+            - configMapRef: { name: aetherpay-config }
+          env:
+            - name: AETHERPAY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_PASSWORD }
+            - name: AETHERPAY_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_REDIS_PASSWORD }
+            - name: WEBHOOK_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: WEBHOOK_ENCRYPTION_KEY }
+            - name: DATABASE_URL
+              value: postgres://aether_app:$(AETHERPAY_DB_PASSWORD)@aetherpay-postgres:5432/aetherpay
+            - name: REDIS_URL
+              value: redis://:$(AETHERPAY_REDIS_PASSWORD)@aetherpay-redis:6379
+          startupProbe:
+            httpGet: { path: /live, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /live, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            # Lets the ingress stop sending requests before the process begins to shut down.
+            preStop: { sleep: { seconds: 5 } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 160Mi
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+
+---
+# Source: aetherpay/templates/frontend.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aetherpay-frontend
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: frontend
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aetherpay
+      app.kubernetes.io/instance: aetherpay
+      app.kubernetes.io/component: frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/instance: aetherpay
+        app.kubernetes.io/component: frontend
+    spec:
+      serviceAccountName: aetherpay
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: frontend
+          image: ghcr.io/ramkrishna4816/aetherpay-frontend:RELEASE
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8080 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            limits:
+              cpu: 200m
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 16Mi } }
+
+---
+# Source: aetherpay/templates/worker.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aetherpay-worker
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: worker
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 180
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aetherpay
+      app.kubernetes.io/instance: aetherpay
+      app.kubernetes.io/component: worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/instance: aetherpay
+        app.kubernetes.io/component: worker
+      annotations:
+        checksum/config: ca7a1d0fddf2e534ac739a709d51a7b985fb6d8dc6028aba119abf8272f700f0
+    spec:
+      serviceAccountName: aetherpay
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 35
+      initContainers:
+        - name: wait-for-postgres
+          image: ghcr.io/ramkrishna4816/aetherpay-worker:RELEASE
+          imagePullPolicy: IfNotPresent
+          command:
+            - node
+            - -e
+            - |
+              const net = require("node:net");
+              const attempt = () => {
+                const socket = net.connect(5432, "aetherpay-postgres", () => process.exit(0));
+                socket.setTimeout(2000, () => socket.destroy(new Error("timeout")));
+                socket.on("error", () => setTimeout(attempt, 1000));
+              };
+              attempt();
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: &initResources
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 192Mi }
+        # Safe to run from several pods. An advisory lock serialises it and finished migrations are skipped.
+        - name: migrate
+          image: ghcr.io/ramkrishna4816/aetherpay-worker:RELEASE
+          imagePullPolicy: IfNotPresent
+          command: [node, apps/backend-core/dist/infra/initDb.js]
+          env:
+            - name: AETHERPAY_DB_OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_OWNER_PASSWORD }
+            - name: DATABASE_URL
+              value: postgres://aether_owner:$(AETHERPAY_DB_OWNER_PASSWORD)@aetherpay-postgres:5432/aetherpay
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources: *initResources
+      containers:
+        - name: worker
+          image: ghcr.io/ramkrishna4816/aetherpay-worker:RELEASE
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 3001 }
+          envFrom:
+            - configMapRef: { name: aetherpay-config }
+          env:
+            - name: AETHERPAY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_PASSWORD }
+            - name: AETHERPAY_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_REDIS_PASSWORD }
+            - name: WEBHOOK_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: WEBHOOK_ENCRYPTION_KEY }
+            - name: DATABASE_URL
+              value: postgres://aether_app:$(AETHERPAY_DB_PASSWORD)@aetherpay-postgres:5432/aetherpay
+            - name: REDIS_URL
+              value: redis://:$(AETHERPAY_REDIS_PASSWORD)@aetherpay-redis:6379
+          startupProbe:
+            httpGet: { path: /live, port: http }
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: { path: /live, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          lifecycle:
+            # Lets the ingress stop sending requests before the process begins to shut down.
+            preStop: { sleep: { seconds: 5 } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            limits:
+              cpu: 500m
+              memory: 384Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+
+---
+# Source: aetherpay/templates/postgres.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aetherpay-postgres
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: postgres
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  serviceName: aetherpay-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aetherpay
+      app.kubernetes.io/instance: aetherpay
+      app.kubernetes.io/component: postgres
+  # Uninstalling the release or scaling to zero must never delete the ledger.
+  persistentVolumeClaimRetentionPolicy: { whenDeleted: Retain, whenScaled: Retain }
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/instance: aetherpay
+        app.kubernetes.io/component: postgres
+    spec:
+      serviceAccountName: aetherpay
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgres
+          image: postgres:17
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_USER, value: aether_owner }
+            - { name: POSTGRES_DB, value: aetherpay }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_OWNER_PASSWORD }
+            - name: AETHERPAY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_PASSWORD }
+          startupProbe:
+            exec: { command: &ready [pg_isready, -h, 127.0.0.1, -U, aether_owner, -d, aetherpay] }
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            exec: { command: *ready }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          readinessProbe:
+            exec: { command: *ready }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: scripts, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+            - { name: run, mountPath: /var/run/postgresql }
+            - { name: run, mountPath: /tmp }
+            - { name: backups, mountPath: /backups, readOnly: true }
+      volumes:
+        # K3s creates a volume when a pod first uses it. Without this, "helm --wait" would wait for the first nightly backup.
+        - name: backups
+          persistentVolumeClaim: { claimName: aetherpay-backup }
+        - { name: run, emptyDir: { sizeLimit: 64Mi } }
+        - name: scripts
+          configMap:
+            name: aetherpay-scripts
+            items: [{ key: 10-application-role.sh, path: 10-application-role.sh }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 10Gi }
+
+---
+# Source: aetherpay/templates/redis.yaml
+# Holds rate-limit counters and the daily demo allowance. Persisting them stops a restart from resetting the limits.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aetherpay-redis
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: redis
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  serviceName: aetherpay-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aetherpay
+      app.kubernetes.io/instance: aetherpay
+      app.kubernetes.io/component: redis
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/instance: aetherpay
+        app.kubernetes.io/component: redis
+    spec:
+      serviceAccountName: aetherpay
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Always
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: redis
+          image: redis:7
+          command: [sh, -ec, 'exec redis-server --appendonly yes --dir /data --maxmemory 96mb --requirepass "$REDISCLI_AUTH"']
+          ports:
+            - { name: redis, containerPort: 6379 }
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_REDIS_PASSWORD }
+          livenessProbe:
+            exec: { command: &ping [sh, -c, "redis-cli ping | grep -qx PONG"] }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: *ping }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            limits:
+              cpu: 250m
+              memory: 192Mi
+            requests:
+              cpu: 20m
+              memory: 32Mi
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 1Gi }
+
+---
+# Source: aetherpay/templates/backup.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: aetherpay-backup
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: backup
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  schedule: "15 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: aetherpay
+            app.kubernetes.io/instance: aetherpay
+            app.kubernetes.io/component: backup
+        spec:
+          serviceAccountName: aetherpay
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: backup
+              image: postgres:17
+              # A new pod is refused for a moment, until the network policies learn its address.
+              command: [sh, -ec, "until pg_isready --quiet --timeout=3; do sleep 1; done; exec sh /scripts/backup.sh once"]
+              env:
+                - { name: PGHOST, value: aetherpay-postgres }
+                - { name: PGUSER, value: aether_owner }
+                - { name: PGDATABASE, value: aetherpay }
+                - { name: BACKUP_KEEP, value: "14" }
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_OWNER_PASSWORD }
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: [ALL] }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { cpu: 500m, memory: 256Mi }
+              volumeMounts:
+                - { name: backups, mountPath: /backups }
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+          volumes:
+            - name: backups
+              persistentVolumeClaim: { claimName: aetherpay-backup }
+            - name: scripts
+              configMap:
+                name: aetherpay-scripts
+                items: [{ key: backup.sh, path: backup.sh }]
+
+---
+# Source: aetherpay/templates/ingress.yaml
+# Only these paths are public. /metrics, /health and the demo webhook receiver stay inside the cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aetherpay-web
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: web
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: aetherpay-aetherpay-hsts@kubernetescrd
+    cert-manager.io/issuer: aetherpay-letsencrypt
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [aetherpay.example.com]
+      secretName: aetherpay-tls
+  rules:
+    - host: aetherpay.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: &api { service: { name: aetherpay-api, port: { name: http } } }
+          - path: /ready
+            pathType: Exact
+            backend: *api
+          - path: /
+            pathType: Prefix
+            backend: &frontend { service: { name: aetherpay-frontend, port: { name: http } } }
+
+---
+# Source: aetherpay/templates/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aetherpay-redirect
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: redirect
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web
+    traefik.ingress.kubernetes.io/router.middlewares: aetherpay-aetherpay-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: aetherpay.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: aetherpay-frontend, port: { name: http } } }
+
+---
+# Source: aetherpay/templates/ingress.yaml
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: aetherpay-letsencrypt
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: letsencrypt
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  acme:
+    email: ops@example.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef: { name: aetherpay-letsencrypt-account }
+    solvers:
+      - http01:
+          ingress: { ingressClassName: traefik }
+
+---
+# Source: aetherpay/templates/ingress.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: aetherpay-hsts
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: hsts
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  headers:
+    stsSeconds: 31536000
+
+---
+# Source: aetherpay/templates/ingress.yaml
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: aetherpay-https
+  namespace: aetherpay
+  labels:
+    app.kubernetes.io/name: aetherpay
+    app.kubernetes.io/instance: aetherpay
+    app.kubernetes.io/component: https
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: aetherpay-0.1.0
+spec:
+  redirectScheme: { scheme: https, permanent: true }

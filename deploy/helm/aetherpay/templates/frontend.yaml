@@ -1,0 +1,44 @@
+{{- $scope := dict "root" . "component" "frontend" "name" "http" "port" 8080 -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  {{- include "aetherpay.meta" $scope | nindent 2 }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+  revisionHistoryLimit: 5
+  progressDeadlineSeconds: 120
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      {{- include "aetherpay.labels" $scope | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aetherpay.labels" $scope | nindent 8 }}
+    spec:
+      {{- include "aetherpay.pod" (dict "root" . "user" 101) | nindent 6 }}
+      containers:
+        - name: frontend
+          image: {{ include "aetherpay.image" $scope }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - { name: http, containerPort: 8080 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          {{- include "aetherpay.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.frontend.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: { sizeLimit: 16Mi } }
+---
+{{ include "aetherpay.service" $scope }}

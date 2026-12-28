@@ -20,6 +20,10 @@ async function bootstrap() {
   let stopping = false;
   const server = config.role === "worker"
     ? createHttpServer((req, res) => {
+      if (req.method === "GET" && req.url === "/live") {
+        res.writeHead(200).end();
+        return;
+      }
       if (req.method !== "GET" || req.url !== "/ready") {
         res.writeHead(404).end();
         return;
@@ -59,7 +63,7 @@ async function bootstrap() {
     console.error(JSON.stringify({ event: "listen_failed", role: config.role, port: config.port }));
     void shutdown(1).catch(() => process.exit(1));
   });
-  server.listen(config.port, config.role === "worker" ? "127.0.0.1" : config.host, () => {
+  server.listen(config.port, config.host, () => {
     console.log(JSON.stringify({ event: "listening", role: config.role, port: config.port }));
   });
 }

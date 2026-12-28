@@ -1,0 +1,12 @@
+**
+!package.json
+!package-lock.json
+!apps/
+!apps/backend-core/
+!apps/backend-core/package.json
+!apps/frontend-vault/
+!apps/frontend-vault/**
+**/node_modules
+**/dist
+**/.env*
+**/*.tsbuildinfo

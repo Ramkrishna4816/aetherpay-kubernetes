@@ -1,0 +1,1 @@
+{{ include "aetherpay.backend" (dict "root" . "component" "worker" "port" 3001 "values" .Values.worker) }}

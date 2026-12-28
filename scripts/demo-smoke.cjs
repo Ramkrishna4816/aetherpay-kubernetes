@@ -2,7 +2,12 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const frontend = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
-const launchOptions = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
+const launchOptions = {
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+  // Lets a test cluster be reached by its real hostname without changing DNS.
+  ...(process.env.HOST_RESOLVER_RULES ? { args: [`--host-resolver-rules=${process.env.HOST_RESOLVER_RULES}`] } : {}),
+};
+const ignoreHTTPSErrors = process.env.ALLOW_TEST_CERTIFICATE === 'true';
 const screenshots = process.env.DEMO_SCREENSHOT_DIR;
 
 async function loaded(page) {
@@ -12,7 +17,7 @@ async function loaded(page) {
 async function main() {
   const browser = await chromium.launch({ headless: true, ...launchOptions });
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors });
     page.setDefaultTimeout(20_000);
     const problems = [];
     page.on('pageerror', error => problems.push(error.message));

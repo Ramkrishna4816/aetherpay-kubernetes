@@ -101,6 +101,20 @@ vi.mock("../src/engine/paymentIntentRepository.js", async () => {
 import { createServer } from "../src/api/server.js";
 
 const app = createServer();
+
+describe("Health endpoints", () => {
+  it("stays alive but not ready while Redis is unavailable", async () => {
+    const { redisClient } = await import("../src/infra/clients.js");
+    vi.mocked(redisClient.ping).mockRejectedValue(new Error("offline"));
+    try {
+      expect((await request(app).get("/ready")).status).toBe(503);
+      expect((await request(app).get("/live")).status).toBe(200);
+    } finally {
+      vi.mocked(redisClient.ping).mockResolvedValue("PONG");
+    }
+    expect((await request(app).get("/ready")).status).toBe(200);
+  });
+});
 const authenticated = () => {
   const agent = request(app);
   return {

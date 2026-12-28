@@ -1,0 +1,6 @@
+{{- if gt (int .Values.api.replicas) 1 }}
+{{- fail "api.replicas must be 0 or 1. Circuit breakers and fault settings are kept in the API process, so replicas would disagree." }}
+{{- end }}
+{{ include "aetherpay.backend" (dict "root" . "component" "api" "port" 3000 "values" .Values.api) }}
+---
+{{ include "aetherpay.service" (dict "root" . "component" "api" "name" "http" "port" 3000) }}

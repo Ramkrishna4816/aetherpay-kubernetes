@@ -1,0 +1,97 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $fromTraefik := printf "- namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: %s } }\n  podSelector: { matchLabels: { app.kubernetes.io/name: traefik } }" .Values.networkPolicy.ingressNamespace -}}
+# Everything in this namespace is closed unless a policy below opens it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "default-deny") | nindent 2 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "frontend") | nindent 2 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: frontend } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- $fromTraefik | nindent 8 }}
+      ports: [{ port: 8080 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "api") | nindent 2 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: api } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- $fromTraefik | nindent 8 }}
+        # The worker delivers demo webhooks to the receiver built into the API.
+        - podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+      ports: [{ port: 3000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "data") | nindent 2 }}
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [postgres, redis] }]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [api, worker, backup] }]
+      ports: [{ port: 5432 }, { port: 6379 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "clients") | nindent 2 }}
+spec:
+  podSelector:
+    matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [api, worker, backup] }]
+  policyTypes: [Egress]
+  egress:
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+    - to:
+        - podSelector:
+            matchExpressions: [{ key: app.kubernetes.io/component, operator: In, values: [postgres, redis] }]
+      ports: [{ port: 5432 }, { port: 6379 }]
+---
+# Webhooks may go to the internet, never to private addresses or the cloud metadata service.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "webhooks") | nindent 2 }}
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/component: worker } }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app.kubernetes.io/component: api } } }]
+      ports: [{ port: 3000 }]
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4]
+{{- if .Values.ingress.letsEncrypt.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  {{- include "aetherpay.meta" (dict "root" . "component" "certificate-check") | nindent 2 }}
+spec:
+  podSelector: { matchLabels: { acme.cert-manager.io/http01-solver: "true" } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- $fromTraefik | nindent 8 }}
+      ports: [{ port: 8089 }]
+{{- end }}
+{{- end }}

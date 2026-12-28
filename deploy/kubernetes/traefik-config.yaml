@@ -1,0 +1,12 @@
+# K3s installs Traefik. Without "Local", every visitor would appear to have the node's address
+# and would share one sign-in and demo limit.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local

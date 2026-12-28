@@ -1,0 +1,6 @@
+AetherPay {{ .Values.image.tag }} is at https://{{ .Values.ingress.host }}
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  helm -n {{ .Release.Namespace }} history {{ .Release.Name }}
+
+All payments are simulated. The database, Redis and backup volumes stay behind if you uninstall.

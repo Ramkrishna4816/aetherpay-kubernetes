@@ -1,0 +1,54 @@
+# Restores one dump into a new database and leaves the current one untouched. See docs/KUBERNETES.md.
+# Replace DUMP_FILE and NEW_DATABASE before applying.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aetherpay-restore
+  namespace: aetherpay
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aetherpay
+        app.kubernetes.io/component: backup
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: restore
+          image: postgres:17
+          command:
+            - sh
+            - -ec
+            - |
+              # A new pod is refused for a moment, until the network policies learn its address.
+              until pg_isready --quiet --timeout=3; do sleep 1; done
+              createdb NEW_DATABASE
+              pg_restore --exit-on-error --single-transaction --dbname NEW_DATABASE "/backups/DUMP_FILE"
+              echo "Restored DUMP_FILE into NEW_DATABASE"
+          env:
+            - { name: PGHOST, value: aetherpay-postgres }
+            - { name: PGUSER, value: aether_owner }
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: { name: aetherpay-secrets, key: AETHERPAY_DB_OWNER_PASSWORD }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          volumeMounts:
+            - { name: backups, mountPath: /backups, readOnly: true }
+      volumes:
+        - name: backups
+          persistentVolumeClaim: { claimName: aetherpay-backup, readOnly: true }

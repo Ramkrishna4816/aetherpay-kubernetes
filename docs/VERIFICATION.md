@@ -8,7 +8,7 @@ Run on Windows 11 with Node 22.21.0, Docker 29.1.3, PostgreSQL 16.15 (local suit
 | --- | --- |
 | `npm ci` and `npm audit` | Passed, 0 vulnerabilities. Kysely, Vitest and other vulnerable packages were upgraded from a baseline of 21 advisories. |
 | `npm run build`, `npm run lint` | Passed |
-| `npm test` with `TEST_DATABASE_URL` | 139 passed, 0 failed, 0 skipped, 25 files |
+| `npm test` with `TEST_DATABASE_URL` | 140 passed, 0 failed, 0 skipped, 25 files |
 | `npm run test:acceptance` | Passed. API smoke, dashboard browser smoke and demo browser smoke ran against separate API and worker processes, with the frontend served under the `vercel.json` headers. The test API origin replaces `https:` in `connect-src`. |
 | `npm run test:compose` | Passed. Fresh image, API and worker, tenant isolation, worker delivery to the demo receiver, the HTTPS edge through Caddy (redirect, HSTS, CORS allowlist, body limit, forged client addresses), restore of a dump written by the backup service, and a payment captured by the application on that restored database from a switched image tag. |
 | Vercel install and build in an isolated copy | Passed. The bundle contains the HTTPS API origin and no loopback address. A localhost origin is rejected. |
@@ -26,6 +26,32 @@ Run on Windows 11 with Node 22.21.0, Docker 29.1.3, PostgreSQL 16.15 (local suit
 - Webhooks are delivered at least once. A payment whose gateways all fail stays in Processing until it is resumed.
 - Expired sandboxes lose access, but their rows remain because the ledger is append-only.
 - Operations left unresolved before migration 005 have no stored request and still need their original idempotency key.
+
+## Kubernetes results
+
+Run on 28 December 2026 by `npm run test:k8s`, on a disposable single-node K3s v1.37.4 cluster in Docker on Windows 11 (AMD64). The chart was installed with the production values by the restricted deploy account, not an administrator.
+
+| Check | Result |
+| --- | --- |
+| Chart lint, and manifests against the Kubernetes 1.34 schemas | Passed for development and production values. The API server also accepted the plain manifests in a dry run. |
+| Install and startup | Passed. Migrations ran, every pod became ready and every volume was bound. |
+| HTTPS | Passed. cert-manager obtained a certificate through an HTTP-01 challenge from Pebble, Let's Encrypt's test server. |
+| Ingress | Passed. Page and API routing, redirect to HTTPS, HSTS, no public `/metrics` or demo receiver, forged client addresses rejected, and separate limits per visitor. |
+| Application | Passed. API smoke, tenant isolation, worker webhook delivery, and the browser demo through the ingress. |
+| Network and pod restrictions | Passed. An unrelated pod could not reach PostgreSQL or Redis. The worker reached the internet but not the Kubernetes API or a private address. A privileged pod was refused. |
+| Rolling update | Passed with continuous traffic: 1,415 requests, 0 failed |
+| Broken release, then `helm rollback` | Passed with continuous traffic: 2,866 requests, 0 failed |
+| `kubectl rollout undo`, scaling | Passed. Frontend scaled to 3 and worker to 2, then back to the declared numbers. |
+| Probes | Passed. With Redis stopped, the API left traffic, did not restart, and returned on its own. |
+| Persistence | Passed. Ledger counts and total were unchanged after deleting the PostgreSQL, API and worker pods, and after restarting the node. |
+| Backup and restore | Passed. The CronJob's dump was restored into a new database, and the application captured a payment on it. An earlier run failed here, because a new pod is refused by the network policies for a moment. Both jobs now wait for PostgreSQL, and 12 further restores all succeeded. |
+| Uninstall and reinstall | Passed. All three volumes remained, and the reinstalled release found the same ledger. |
+| ARM64 | Passed under emulation. API, worker and frontend images were built, started and became healthy. **Not run on real ARM hardware.** |
+| Image scan (Grype) | No fixable high or critical vulnerabilities in the three AetherPay images. The first scans found several in the frontend base image, so it now uses the official slim nginx image with Alpine security updates applied. PostgreSQL, Redis, Traefik and cert-manager images were not scanned. |
+
+Whole-cluster use at rest was about 1.2 GB of memory, including cert-manager and the test certificate server.
+
+**Not run:** a real server or cloud account, Oracle Cloud, public DNS with Let's Encrypt itself, GitHub Actions, publishing to the registry, the SSH tunnel used by `deploy.yml`, off-server backup copies, and load testing. The workflow files passed `actionlint` only. Autoscaling is not configured.
 
 The sections below are the earlier history. Statements there about blocked checks or open advisories are superseded.
 

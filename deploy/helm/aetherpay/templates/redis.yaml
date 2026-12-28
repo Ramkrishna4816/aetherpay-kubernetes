@@ -1,0 +1,48 @@
+{{- $scope := dict "root" . "component" "redis" "name" "redis" "port" 6379 -}}
+# Holds rate-limit counters and the daily demo allowance. Persisting them stops a restart from resetting the limits.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  {{- include "aetherpay.meta" $scope | nindent 2 }}
+spec:
+  serviceName: aetherpay-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "aetherpay.labels" $scope | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "aetherpay.labels" $scope | nindent 8 }}
+    spec:
+      {{- include "aetherpay.pod" (dict "root" . "user" 999) | nindent 6 }}
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          command: [sh, -ec, 'exec redis-server --appendonly yes --dir /data --maxmemory {{ .Values.redis.maxMemory }} --requirepass "$REDISCLI_AUTH"']
+          ports:
+            - { name: redis, containerPort: 6379 }
+          env:
+            - name: REDISCLI_AUTH
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.existingSecret }}, key: AETHERPAY_REDIS_PASSWORD }
+          livenessProbe:
+            exec: { command: &ping [sh, -c, "redis-cli ping | grep -qx PONG"] }
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            exec: { command: *ping }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          {{- include "aetherpay.locked" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.redis.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        {{- include "aetherpay.storage" .Values.redis.storage | nindent 8 }}
+---
+{{ include "aetherpay.service" $scope }}
