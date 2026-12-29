@@ -12,11 +12,14 @@ import { metricsSnapshot, newRequestId, recordRequest } from "../observability.j
 import { verifyLedgerIntegrity } from "../reconciliation/fetcher.js";
 import { openSandbox, sandboxHours } from "../demo/sandbox.js";
 import { createWebhookService, DEMO_RECEIVERS, WebhookEndpointError, WEBHOOK_DELIVERY_STATUSES, webhookWorkerFresh, type ReplayResult } from "../webhook/lifecycle.js";
+import { registerDemoReceiver } from "../webhook/receiver.js";
 import { makeAuthService, sandboxPrefix, validApiScope } from "./auth.js";
 import { HttpError, asyncRoute, currencies, inputObject, invalid, isCurrency, missing, pagination, pathId, principal, queryValue, runDomain } from "./http.js";
 import { analytics, gatewayExecutions, ledgerBalances, listLedger, listPayments, overview, paymentTimeline, unresolvedCount } from "./operations.js";
 import { gatewayFees, gatewayIds, registerPaymentRoutes } from "./paymentRoutes.js";
-import { makeRedisRateLimiter } from "./rateLimit.js";
+import { makeClientAddress } from "./clientAddress.js";
+import { shareCheck } from "./health.js";
+import { clientNetwork, makeRedisRateLimiter, type RateLimitOptions } from "./rateLimit.js";
 import { listReconciliationRuns, reconciliationRun, recordReconciliation, simulatedSettlementFeed } from "./reconciliation.js";
 
 export async function dependencyStatus() {
@@ -95,7 +98,13 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
   const webhooks = createWebhookService(pgPool, config.webhookOptions);
   const breakerFor = makeMerchantRegistry(() => Effect.runSync(makeCircuitBreakerLive(circuitConfig)));
   app.disable("x-powered-by");
-  app.set("trust proxy", config.trustProxyHops || false);
+  app.set("trust proxy", config.clientAddress.header ? false : config.clientAddress.trustedProxy ?? (config.trustProxyHops || false));
+  const clientAddress = makeClientAddress({
+    ...config.clientAddress, warn: (reason, peer) => console.warn(JSON.stringify({ event: "client_address_unavailable", reason, peer })),
+  });
+  const rateLimiter = (options: RateLimitOptions) => makeRedisRateLimiter(redisClient, { identity: (req) => clientNetwork(clientAddress(req)), ...options });
+  // During an outage each result is fresh, so recovery shows at once.
+  const dependencies = shareCheck(dependencyStatus, { ttlMs: 2000, reusable: (state) => state.status === "ok" });
   app.use((req, res, next) => {
     const requestId = newRequestId(req.header("X-Request-Id"));
     const startedAt = Date.now();
@@ -113,24 +122,18 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
     allowedHeaders: ["Content-Type", "Authorization", "Idempotency-Key", "X-Request-Id"],
     exposedHeaders: ["X-Request-Id", "Retry-After"], maxAge: 600,
   }));
-  if (config.demo) {
-    app.post("/demo-receiver/:endpointId", express.text({ type: "application/json", limit: "64kb" }), asyncRoute(async (req, res) => {
-      const eventId = req.header("X-Aether-Event-Id");
-      const signature = req.header("X-Aether-Signature");
-      if (typeof req.body !== "string" || !signature || !eventId || eventId.length > 80) return res.status(400).end();
-      return res.status(await webhooks.receiveDemo(pathId(req.params.endpointId), eventId, signature, req.body)).end();
-    }));
-  }
+  // Used when API and worker are separate processes. A combined process serves the receiver on a loopback port instead.
+  if (config.demoReceiver === "shared") registerDemoReceiver(app, webhooks);
   app.use(express.json({ limit: "512kb" }));
 
   // Liveness must not depend on PostgreSQL or Redis. Restarting this process cannot repair them.
   app.get("/live", (_req, res) => res.json({ status: "alive" }));
   app.get("/health", asyncRoute(async (_req, res) => {
-    const state = await dependencyStatus();
+    const state = await dependencies();
     res.status(state.status === "ok" ? 200 : 503).json({ ...state, service: "AetherPay API Engine" });
   }));
   app.get("/ready", asyncRoute(async (_req, res) => {
-    const state = await dependencyStatus();
+    const state = await dependencies();
     res.status(state.status === "ok" ? 200 : 503).json({ status: state.status === "ok" ? "ready" : "not_ready" });
   }));
 
@@ -150,9 +153,9 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
       next();
     }).catch(next);
   };
-  const loginLimiter = makeRedisRateLimiter(redisClient, { limit: 10, windowMs: 60_000, keyPrefix: "aetherpay:login" });
-  const readLimiter = makeRedisRateLimiter(redisClient, { limit: 240, windowMs: 60_000, keyPrefix: "aetherpay:read" });
-  const writeLimiter = makeRedisRateLimiter(redisClient, { limit: config.writeRateLimit, windowMs: config.writeRateWindowMs });
+  const loginLimiter = rateLimiter({ limit: 10, windowMs: 60_000, keyPrefix: "aetherpay:login" });
+  const readLimiter = rateLimiter({ limit: 240, windowMs: 60_000, keyPrefix: "aetherpay:read" });
+  const writeLimiter = rateLimiter({ limit: config.writeRateLimit, windowMs: config.writeRateWindowMs });
   app.get("/metrics", readLimiter, authenticate, requireSystemAdmin, (_req, res) => res.json(metricsSnapshot()));
 
   const api = express.Router();
@@ -165,10 +168,10 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
   }));
   api.get("/demo", readLimiter, (_req, res) => { res.json({ enabled: config.demo, hours: sandboxHours }); });
   if (config.demo) {
-    const demoLimiter = makeRedisRateLimiter(redisClient, { limit: 6, windowMs: 600_000, keyPrefix: "aetherpay:demo" });
+    const demoLimiter = rateLimiter({ limit: 6, windowMs: 600_000, keyPrefix: "aetherpay:demo" });
     api.post("/demo/session", demoLimiter, asyncRoute(async (req, res) => {
       inputObject(req.body ?? {}, []);
-      res.status(201).json(await openSandbox(pgPool, db, webhooks, config.demoDailyLimit));
+      res.status(201).json(await openSandbox(pgPool, db, webhooks, { dailyLimit: config.demoDailyLimit, maxDatabaseMb: config.demoMaxDatabaseMb }));
     }));
   }
   api.use((req, res, next) => (req.method === "GET" ? readLimiter : writeLimiter)(req, res, next));
@@ -189,7 +192,7 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
     res.status(204).end();
   }));
 
-  const sandboxLimiter = makeRedisRateLimiter(redisClient, {
+  const sandboxLimiter = rateLimiter({
     limit: demoWriteLimit, windowMs: sandboxHours * 3_600_000, keyPrefix: "aetherpay:sandbox", identity: (_req, res) => principal(res).merchantId,
   });
   api.use((req, res, next) => req.method !== "GET" && principal(res).merchantId.startsWith(sandboxPrefix) ? sandboxLimiter(req, res, next) : next());
@@ -223,7 +226,7 @@ export function createServer(config: RuntimeConfig = loadRuntimeConfig()) {
     res.json({ status: "reset", id });
   }));
   api.get("/health/details", requireDashboard, asyncRoute(async (_req, res) => {
-    const state = await dependencyStatus();
+    const state = await dependencies();
     const user = principal(res);
     const systemAdmin = user.kind === "session" && user.role === "system_admin";
     const worker = await (systemAdmin

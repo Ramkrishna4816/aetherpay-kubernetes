@@ -29,7 +29,7 @@ frontend:
 
 config:
   demoMode: true
-  demoDailyLimit: 300
+  demoDailyLimit: 15
   enableChaosAdmin: false
   pgPoolMax: 12
 

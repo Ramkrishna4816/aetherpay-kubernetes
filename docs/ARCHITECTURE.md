@@ -41,7 +41,7 @@ flowchart TB
 | --- | --- |
 | One hostname for page and API | One certificate, no cross-origin requests, and one frontend image for any hostname |
 | StatefulSet for PostgreSQL and Redis | Each keeps a stable name and its own volume when its pod is replaced |
-| Redis is persistent | It holds rate limits and the daily demo allowance. Losing them would reset the limits. |
+| Redis is persistent | It holds rate limits and each demo sandbox's change allowance. Losing them would reset both. The daily demo limit is counted in PostgreSQL. |
 | Migrations in an init container | They finish before the new version starts. A lock makes it safe from several pods, and a failure leaves the old pods serving. |
 | Separate liveness and readiness | Liveness asks only whether the process responds. Readiness checks PostgreSQL and Redis. A database outage removes the API from traffic without a pointless restart loop. |
 | Network policies deny by default | Only API, worker and backup pods reach the data. Workers can call the internet but not private addresses or the cloud's metadata service. |

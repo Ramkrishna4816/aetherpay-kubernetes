@@ -7,6 +7,7 @@
     "test": "vitest run --maxWorkers=4",
     "dev": "vite-node --watch src/main.ts",
     "migrate": "node dist/infra/initDb.js",
+    "cleanup:demo": "node dist/tools/cleanupDemo.js",
     "provision:dashboard": "node dist/tools/provisionDashboard.js",
     "demo:webhook": "node dist/tools/mockMerchant.js",
     "seed:demo": "vite-node src/tools/seedDemo.ts",

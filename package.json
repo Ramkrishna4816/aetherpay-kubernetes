@@ -19,6 +19,8 @@
     "k8s:render": "node scripts/k8s-validate.mjs --write",
     "k8s:validate": "node scripts/k8s-validate.mjs",
     "test:k8s": "node scripts/k8s-smoke.mjs",
+    "test:railway": "node scripts/railway-rehearsal.mjs",
+    "test:hosted": "node scripts/hosted-smoke.mjs",
     "test:acceptance": "node scripts/acceptance.mjs",
     "test:demo": "node scripts/demo-smoke.cjs",
     "test:browser": "node scripts/browser-smoke.cjs",

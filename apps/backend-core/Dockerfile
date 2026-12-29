@@ -32,10 +32,10 @@ CMD ["node", "apps/backend-core/dist/main.js"]
 FROM runtime AS worker
 ENV APP_ROLE=worker PORT=3001
 EXPOSE 3001
-HEALTHCHECK --interval=15s --timeout=6s --start-period=30s CMD ["node", "-e", "fetch('http://127.0.0.1:3001/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HEALTHCHECK --interval=15s --timeout=6s --start-period=30s CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
 # Last, so it is the default target. Compose also runs migrations and its worker from this image.
 FROM runtime AS api
 ENV APP_ROLE=api PORT=3000
 EXPOSE 3000
-HEALTHCHECK --interval=15s --timeout=6s --start-period=30s CMD ["node", "-e", "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+HEALTHCHECK --interval=15s --timeout=6s --start-period=30s CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

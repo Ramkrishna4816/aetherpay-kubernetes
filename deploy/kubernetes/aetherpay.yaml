@@ -187,7 +187,7 @@ data:
   PG_POOL_MAX: "12"
   ENABLE_CHAOS_ADMIN: "false"
   DEMO_MODE: "true"
-  DEMO_DAILY_LIMIT: "300"
+  DEMO_DAILY_LIMIT: "15"
   DEMO_RECEIVER_ORIGIN: http://aetherpay-api:3000
 
 ---
@@ -388,7 +388,7 @@ spec:
         app.kubernetes.io/instance: aetherpay
         app.kubernetes.io/component: api
       annotations:
-        checksum/config: ca7a1d0fddf2e534ac739a709d51a7b985fb6d8dc6028aba119abf8272f700f0
+        checksum/config: 379b22910ac1bb90b84b5816a7ef5b16bd72fa985b9629f5e5bc3ba537300967
     spec:
       serviceAccountName: aetherpay
       automountServiceAccountToken: false
@@ -598,7 +598,7 @@ spec:
         app.kubernetes.io/instance: aetherpay
         app.kubernetes.io/component: worker
       annotations:
-        checksum/config: ca7a1d0fddf2e534ac739a709d51a7b985fb6d8dc6028aba119abf8272f700f0
+        checksum/config: 379b22910ac1bb90b84b5816a7ef5b16bd72fa985b9629f5e5bc3ba537300967
     spec:
       serviceAccountName: aetherpay
       automountServiceAccountToken: false

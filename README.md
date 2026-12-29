@@ -88,9 +88,10 @@ Run `npm run test:compose` to test the production API and worker on a local Linu
 
 ## Deployment and scope
 
-There are two ways to run it on a server:
+There are three ways to host it:
 
 - **Kubernetes:** a Helm chart for single-node K3s, with automatic HTTPS, updates without downtime, rollback and backups. See the [deployment guide](docs/KUBERNETES.md), [architecture diagram](docs/ARCHITECTURE.md) and [demonstration guide](docs/KUBERNETES_DEMO.md). `npm run test:k8s` tests it on a disposable cluster and needs only Docker and Node.
+- **Railway and Vercel:** a free demo, prepared and rehearsed locally but not deployed. See the [deployment plan](HOSTING_DEPLOYMENT_PLAN.md) and [Railway configuration](docs/RAILWAY.md). `npm run test:railway` rehearses it.
 - **Docker Compose with Vercel:** described below.
 
 GitHub Actions checks every push, publishes scanned AMD64 and ARM64 images from `main`, and deploys only when someone runs the deploy workflow. No public deployment exists yet, and the published images are [private for now](docs/KUBERNETES.md#published-images).

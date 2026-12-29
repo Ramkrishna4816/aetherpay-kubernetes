@@ -143,6 +143,8 @@ Running it again for the same username changes the password and ends that user's
 
 ## 5. Vercel
 
+For the free demo with the API on Railway, follow the [hosting deployment plan](../HOSTING_DEPLOYMENT_PLAN.md) instead.
+
 | Setting | Value |
 | --- | --- |
 | Framework preset | Vite |
@@ -176,12 +178,16 @@ The build fails if the API address is missing, uses HTTP, or points to localhost
 | `API_DOMAIN`, `ACME_EMAIL` | VPS Caddy hostname and certificate contact. |
 | `APP_ROLE`, `HOST`, `PORT` | Backend process role (`all`, `api`, `worker`) and HTTP bind settings. Compose fixes the container values. |
 | `TRUST_PROXY_HOPS` | API, defaults to `0`. Compose sets `1` with the API reachable only through Caddy. |
+| `TRUSTED_PROXIES`, `CLIENT_IP_HEADER` | API, for hosts whose proxy reports the visitor in one header. `CLIENT_IP_HEADER` can only be `x-real-ip`, and it is read only when the connection comes from a range in `TRUSTED_PROXIES`. Otherwise the connecting address counts. Cannot be combined with `TRUST_PROXY_HOPS`. |
 | `PG_POOL_MAX`, `PG_IDLE_TIMEOUT_MS`, `PG_CONNECTION_TIMEOUT_MS`, `PG_MAX_USES` | Optional PostgreSQL pool settings. |
 | `API_WRITE_RATE_LIMIT`, `API_WRITE_RATE_WINDOW_MS` | Optional API mutation throttle. Defaults to 60 writes per client per minute. An IPv6 /64 network counts as one client. Login and reads have separate limits. |
 | `ENABLE_CHAOS_ADMIN` | Enables chaos writes for system admins. Defaults to off in production. Changes affect only the administrator's own merchant, on the current API process. |
 | `DEMO_MODE` | Off by default. Lets visitors open isolated, expiring sandboxes without an account. See [Public demo](#public-demo). |
-| `DEMO_DAILY_LIMIT` | Most sandboxes that can be opened in 24 hours. Defaults to 300. |
-| `DEMO_RECEIVER_ORIGIN` | Origin the worker uses for the built-in webhook receivers. Compose sets `http://api:3000`. |
+| `DEMO_DAILY_LIMIT` | Most sandboxes that can be opened in any 24 hours. Defaults to 15. |
+| `DEMO_MAX_DATABASE_MB` | No new sandboxes open while the database is larger than this. Defaults to `0`, which turns the check off. |
+| `DEMO_RECEIVER_PORT` | Loopback port of the built-in webhook receivers when one process runs the API and worker. Defaults to 3002. |
+| `MIGRATION_DATABASE_URL`, `POSTGRES_MAX_WAL_MB` | Managed databases only. The owner's connection for `prepareDatabase.js` and `cleanupDemo.js`, and an optional limit on PostgreSQL's log size. |
+| `DEMO_RECEIVER_ORIGIN` | Origin the worker uses for the built-in webhook receivers when it runs apart from the API. Compose sets `http://api:3000`. Leave it unset with `APP_ROLE=all`. |
 | `AETHERPAY_BACKUP_DIR`, `BACKUP_KEEP` | Host folder for daily dumps and how many to keep. Defaults to `./backups` and 14. |
 | `DASHBOARD_PASSWORD` | One-off account provisioning command. Keep it out of application env files. |
 | `WEBHOOK_DEMO_ENDPOINT`, `MERCHANT_WEBHOOK_SECRET`, `MERCHANT_WEBHOOK_PORT` | Dev only. Exact loopback URL, demo receiver’s one-time signing secret, and optional receiver port. |
@@ -198,9 +204,24 @@ Production webhook destinations must resolve to public addresses over HTTPS. The
 
 Set `DEMO_MODE=true` to show **Explore the live demo** on the sign-in page. Run the demo as its own stack, with its own `.env.production`, database and domain, so visitor data never shares a database with merchants you care about.
 
-Each visitor gets a new merchant with sample payments, journals, reconciliation runs and webhook deliveries. There is no shared password. The sandbox expires after four hours, when its session, account, API keys and webhook endpoints stop working. Its ledger rows remain because the ledger is append-only, so rebuild the demo database when it grows too large.
+Each visitor gets a new merchant with sample payments, journals, reconciliation runs and webhook deliveries. There is no shared password. The sandbox expires after four hours, when its session, account, API keys and webhook endpoints stop working. Its ledger rows remain because the ledger is append-only, until an operator [removes expired sandboxes](#demo-storage).
 
-A visitor can use every payment feature and inject faults into their own sandbox. They cannot read another merchant, see process metrics, or register a webhook URL outside the three built-in receivers. Caddy returns 404 for the receiver path, so only the worker reaches it. Opening sandboxes is limited to 6 per address every 10 minutes and `DEMO_DAILY_LIMIT` overall. Each sandbox can make 500 changes in total, because its ledger rows are permanent.
+A visitor can use every payment feature and inject faults into their own sandbox. They cannot read another merchant, see process metrics, or register a webhook URL outside the three built-in receivers. The receivers are not public. With `APP_ROLE=all` they listen only on the container's loopback address. Otherwise Caddy returns 404 for their path, and the API does the same for any request that carries a proxy header. They also require a valid signature, a payload that matches the delivery, and a delivery that is in progress, so a captured request cannot be replayed. Opening sandboxes is limited to 6 per address every 10 minutes and `DEMO_DAILY_LIMIT` overall. Each sandbox can make 500 changes in total, because its ledger rows are permanent.
+
+### Demo storage
+
+At most `DEMO_DAILY_LIMIT` sandboxes open in any 24 hours. The count is the number of sandbox records created in the last 24 hours, not a calendar day, and closing a sandbox early does not free its place. PostgreSQL holds the count behind a lock, so simultaneous visitors, several processes and restarts cannot pass it.
+
+**This limit protects a small demo database. It is not a billing control or a defence against abuse.** One person with several addresses can use up the day's places.
+
+Nothing is deleted automatically. To free space, an operator runs the cleanup inside the API container with the owner's connection in `MIGRATION_DATABASE_URL`. Without `--confirm` it only reports what qualifies:
+
+```sh
+node apps/backend-core/dist/tools/cleanupDemo.js --older-than-days 7
+node apps/backend-core/dist/tools/cleanupDemo.js --older-than-days 7 --confirm
+```
+
+It permanently removes demo sandboxes that expired at least that many days ago, never other merchants, and returns the space to the disk. The application's own database account cannot do this. Payments wait for a moment while it runs.
 
 ## Scaling limits
 

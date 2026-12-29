@@ -1,3 +1,5 @@
+import { parseTrustedProxies } from "../api/clientAddress.js";
+
 type AppRole = "api" | "worker" | "all";
 
 function readInteger(value: string | undefined, fallback: number, min: number, max: number, name: string) {
@@ -47,10 +49,20 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env) {
   }
   const demo = env.DEMO_MODE === "true";
   const port = readInteger(env.PORT, role === "worker" ? 3001 : 3000, 1, 65535, "PORT");
-  const receiverOrigin = env.DEMO_RECEIVER_ORIGIN || `http://127.0.0.1:${role === "worker" ? 3000 : port}`;
+  // One process can keep the receiver on its own loopback port. Separate processes have to reach it over the network.
+  const privateReceiver = demo && role === "all" && !env.DEMO_RECEIVER_ORIGIN;
+  const receiverPort = readInteger(env.DEMO_RECEIVER_PORT, 3002, 1024, 65535, "DEMO_RECEIVER_PORT");
+  if (privateReceiver && receiverPort === port) throw new Error("DEMO_RECEIVER_PORT must differ from PORT.");
+  const receiverOrigin = env.DEMO_RECEIVER_ORIGIN || `http://127.0.0.1:${privateReceiver ? receiverPort : role === "worker" ? 3000 : port}`;
   if (demo && configuredUrl(receiverOrigin, "DEMO_RECEIVER_ORIGIN", ["http:", "https:"]).origin !== receiverOrigin) {
     throw new Error("DEMO_RECEIVER_ORIGIN must be an exact origin.");
   }
+  const trustProxyHops = readInteger(env.TRUST_PROXY_HOPS, 0, 0, 1, "TRUST_PROXY_HOPS");
+  const trustedProxy = env.TRUSTED_PROXIES?.trim() ? parseTrustedProxies(env.TRUSTED_PROXIES) : undefined;
+  if (trustedProxy && trustProxyHops) throw new Error("Set TRUSTED_PROXIES or TRUST_PROXY_HOPS, not both.");
+  const header = env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined;
+  if (header !== undefined && header !== "x-real-ip") throw new Error("CLIENT_IP_HEADER supports only x-real-ip.");
+  if (header && !trustedProxy) throw new Error("CLIENT_IP_HEADER requires TRUSTED_PROXIES.");
   const host = env.HOST ?? "127.0.0.1";
   if (!host || /\s/.test(host)) throw new Error("HOST must be a bind address.");
   return {
@@ -58,12 +70,17 @@ export function loadRuntimeConfig(env: NodeJS.ProcessEnv = process.env) {
     host,
     port,
     origins,
-    trustProxyHops: readInteger(env.TRUST_PROXY_HOPS, 0, 0, 1, "TRUST_PROXY_HOPS"),
+    trustProxyHops,
+    clientAddress: { trustedProxy, header: header as "x-real-ip" | undefined },
     writeRateLimit: readInteger(env.API_WRITE_RATE_LIMIT, 60, 1, 10_000, "API_WRITE_RATE_LIMIT"),
     writeRateWindowMs: readInteger(env.API_WRITE_RATE_WINDOW_MS, 60_000, 1000, 3_600_000, "API_WRITE_RATE_WINDOW_MS"),
     enableChaos: env.ENABLE_CHAOS_ADMIN === "true" || !production && env.ENABLE_CHAOS_ADMIN !== "false",
     demo,
-    demoDailyLimit: readInteger(env.DEMO_DAILY_LIMIT, 300, 1, 100_000, "DEMO_DAILY_LIMIT"),
+    demoDailyLimit: readInteger(env.DEMO_DAILY_LIMIT, 15, 1, 100_000, "DEMO_DAILY_LIMIT"),
+    /** New sandboxes stop above this database size. Zero turns the check off. */
+    demoMaxDatabaseMb: readInteger(env.DEMO_MAX_DATABASE_MB, 0, 0, 1_000_000, "DEMO_MAX_DATABASE_MB"),
+    demoReceiver: !demo ? "off" as const : privateReceiver ? "private" as const : "shared" as const,
+    demoReceiverPort: receiverPort,
     webhookOptions: {
       ...(demo ? { receiverOrigin } : {}),
       ...(encryptionKey ? { encryptionKey } : {}),

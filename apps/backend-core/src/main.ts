@@ -6,6 +6,8 @@ async function bootstrap() {
   const { pgPool, redisClient, drainerRedisClient } = await import("./infra/clients.js");
   const { createServer, dependencyStatus } = await import("./api/server.js");
   const { createWebhookService, startWebhookWorker, webhookWorkerFresh } = await import("./webhook/lifecycle.js");
+  const { createDemoReceiver } = await import("./webhook/receiver.js");
+  const { shareCheck } = await import("./api/health.js");
   const { initDatabase } = await import("./infra/initDb.js");
 
   if (process.env.NODE_ENV !== "production") await initDatabase(pgPool);
@@ -16,6 +18,10 @@ async function bootstrap() {
   }
   const webhooks = createWebhookService(pgPool, config.webhookOptions);
   await webhooks.prepare();
+  // Listens before the worker starts, and only on loopback, so neither the internet nor other hosts can reach it.
+  const receiver = config.demoReceiver === "private" ? createHttpServer(createDemoReceiver(webhooks)) : undefined;
+  if (receiver) await listen(receiver, config.demoReceiverPort);
+  const heartbeats = shareCheck(webhooks.heartbeats, { ttlMs: 2000 });
   const worker = config.role !== "api" ? startWebhookWorker(webhooks) : undefined;
   let stopping = false;
   const server = config.role === "worker"
@@ -28,7 +34,7 @@ async function bootstrap() {
         res.writeHead(404).end();
         return;
       }
-      void webhooks.heartbeats().then((heartbeat) => {
+      void heartbeats().then((heartbeat) => {
         res.writeHead(!stopping && webhookWorkerFresh(heartbeat) ? 200 : 503).end();
       }).catch(() => res.writeHead(503).end());
     })
@@ -47,6 +53,8 @@ async function bootstrap() {
     deadline.unref();
     try {
       await Promise.all([closeServer(server), worker?.stop()]);
+      // The worker has finished its last delivery by now.
+      if (receiver) await closeServer(receiver);
       drainerRedisClient.disconnect();
       const closeRedis = redisClient.status === "ready" ? redisClient.quit() : redisClient.disconnect();
       await Promise.all([pgPool.end(), Promise.resolve(closeRedis).catch(() => redisClient.disconnect())]);
@@ -65,6 +73,13 @@ async function bootstrap() {
   });
   server.listen(config.port, config.host, () => {
     console.log(JSON.stringify({ event: "listening", role: config.role, port: config.port }));
+  });
+}
+
+function listen(server: Server, port: number) {
+  return new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => { server.off("error", reject); resolve(); });
   });
 }
 

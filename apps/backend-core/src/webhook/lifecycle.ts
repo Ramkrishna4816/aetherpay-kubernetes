@@ -297,14 +297,25 @@ export const createWebhookService = (pool: Pool, options: WebhookServiceOptions 
   return {
     prepare,
     insertEndpoint,
-    /** The built-in receiver verifies the signature exactly as a merchant server would. */
+    /**
+     * The built-in receiver verifies the signature exactly as a merchant server would, then checks that
+     * the event matches and that this delivery is in progress. A captured request is useless afterwards.
+     */
     receiveDemo: async (endpointId: string, eventId: string, signatureHeader: string, payload: string): Promise<number> => {
-      const { rows: [row] } = await pool.query<{ endpoint_url: string; secret: string; attempt: number }>(`
-        SELECT w.endpoint_url, w.secret, d.attempts AS attempt FROM webhook_endpoints w
-        JOIN webhook_deliveries d ON d.endpoint_id = w.id AND d.event_id = $2 WHERE w.id = $1
+      const { rows: [row] } = await pool.query<{ endpoint_url: string; secret: string; attempt: number; event_type: string; in_progress: boolean }>(`
+        SELECT w.endpoint_url, w.secret, d.attempts AS attempt, e.event_type,
+               d.status = 'sending' AND d.lease_until > NOW() AS in_progress
+        FROM webhook_endpoints w
+        JOIN webhook_deliveries d ON d.endpoint_id = w.id AND d.event_id = $2
+        JOIN payment_events e ON e.id = d.event_id WHERE w.id = $1
       `, [endpointId, eventId]);
       if (!row || !isDemoReceiver(row.endpoint_url)) return 404;
       if (!verifyWebhookSignature({ payload, signatureHeader, secret: decryptSecret(endpointId, row.secret, requireKey()) })) return 401;
+      let event: unknown;
+      try { event = JSON.parse(payload); } catch { return 400; }
+      if (typeof event !== "object" || event === null || !("id" in event) || event.id !== eventId || !("event" in event) || event.event !== row.event_type ||
+          !("data" in event) || typeof event.data !== "object" || event.data === null || Array.isArray(event.data)) return 400;
+      if (!row.in_progress) return 409;
       if (row.attempt === 1 && row.endpoint_url === "demo-receiver:recovering") return 503;
       if (row.attempt === 1 && row.endpoint_url === "demo-receiver:rejecting") return 422;
       return 200;

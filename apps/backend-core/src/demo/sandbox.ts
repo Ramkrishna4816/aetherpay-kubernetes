@@ -20,7 +20,7 @@ import { AccountId, JournalTransaction } from "../ledger/types.js";
 import type { WebhookService } from "../webhook/lifecycle.js";
 
 export const sandboxHours = 4;
-const sandboxLockId = 493180822;
+export const sandboxLockId = 493180822;
 const day = 86_400_000;
 const minute = 60_000;
 
@@ -222,7 +222,7 @@ export async function closeExpiredSandboxes(client: Pool | PoolClient) {
   `);
 }
 
-export async function openSandbox(pool: Pool, db: Kysely<DatabaseSchema>, webhooks: Pick<WebhookService, "insertEndpoint">, dailyLimit: number) {
+export async function openSandbox(pool: Pool, db: Kysely<DatabaseSchema>, webhooks: Pick<WebhookService, "insertEndpoint">, limits: { dailyLimit: number; maxDatabaseMb: number }) {
   const merchantId = sandboxPrefix + randomBytes(8).toString("hex");
   const client = await pool.connect();
   let session: Awaited<ReturnType<typeof createSandboxSession>>;
@@ -230,11 +230,16 @@ export async function openSandbox(pool: Pool, db: Kysely<DatabaseSchema>, webhoo
   const now = Date.now();
   try {
     await client.query("BEGIN");
-    // Serialize admission so concurrent visitors cannot exceed the daily limit.
+    // Serialize admission so concurrent visitors cannot exceed the daily limit. The count covers any
+    // rolling 24 hours and lives in PostgreSQL, so restarts, Redis loss and extra processes do not reset it.
     await client.query("SELECT pg_advisory_xact_lock($1)", [sandboxLockId]);
     await closeExpiredSandboxes(client);
     const { rows } = await client.query<{ count: number }>("SELECT COUNT(*)::int AS count FROM demo_sandboxes WHERE created_at>NOW()-INTERVAL '1 day'");
-    if ((rows[0]?.count ?? 0) >= dailyLimit) throw new HttpError(429, "demo_capacity_reached", "The demo has reached its daily limit. Please try again later.");
+    if ((rows[0]?.count ?? 0) >= limits.dailyLimit) throw new HttpError(429, "demo_capacity_reached", "The demo has reached its daily limit. Please try again later.");
+    if (limits.maxDatabaseMb > 0) {
+      const { rows: [size] } = await client.query<{ mb: number }>("SELECT (pg_database_size(current_database())/1048576)::int AS mb");
+      if (size!.mb >= limits.maxDatabaseMb) throw new HttpError(503, "demo_storage_full", "The demo has no space for new sandboxes. Please try again later.");
+    }
     const expiresAt = new Date(now + sandboxHours * 60 * minute);
     await client.query("INSERT INTO demo_sandboxes(merchant_id,expires_at) VALUES ($1,$2)", [merchantId, expiresAt]);
     session = await createSandboxSession(client, merchantId, expiresAt);

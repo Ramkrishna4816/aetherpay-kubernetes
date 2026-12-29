@@ -1,0 +1,9 @@
+{
+  "name": "aetherpay-railway-config",
+  "private": true,
+  "type": "module",
+  "description": "Only the Railway command line tool uses this. It is not part of the application or its images.",
+  "dependencies": {
+    "railway": "3.26.0"
+  }
+}
